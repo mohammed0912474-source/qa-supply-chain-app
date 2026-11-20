@@ -161,7 +161,9 @@ document.addEventListener('click', e=>{
     state.auth = {screen}; render(); return;
   }
   if(action==='auth-goto-admin'){ if(!isAdminSetup()){ Store.set('qa_currentUserId','__admin__'); sessionStorage.setItem('qa_unlocked','1'); state.auth=null; state.view='home'; render(); } else { state.auth = {screen:'adminLogin'}; render(); } return; }
+    subscribePrivateChat();
   if(action==='auth-pick-user'){ const picked=getUsers().find(u=>u.id===el.getAttribute('data-id')); if(picked && picked.isAdmin){ Store.set('qa_currentUserId',picked.id); sessionStorage.setItem('qa_unlocked','1'); state.auth=null; state.view='home'; render(); } else { state.auth = {screen:'lock', targetUserId: el.getAttribute('data-id')}; render(); } return; }
+    subscribePrivateChat();
   if(action==='auth-find-account'){
     const name = (document.getElementById('findAccountName').value||'').trim();
     if(!name){ showToast(t(STR.requiredMissing)); return; }
@@ -282,6 +284,7 @@ document.addEventListener('click', e=>{
       };
       await saveUserRemote(user);
       Store.set('qa_currentUserId', user.id);
+    subscribePrivateChat();
       markUserKnownOnThisDevice(user.id);
       pushAccessLog({name, role, time:new Date().toISOString(), type:'register'});
       sessionStorage.setItem('qa_unlocked','1');
@@ -300,6 +303,7 @@ document.addEventListener('click', e=>{
       const hash = await sha256Hex(p1);
       await saveMetaRemote({adminPasswordHash: hash});
       Store.set('qa_currentUserId', '__admin__');
+    subscribePrivateChat();
       pushAccessLog({name:t(STR.roleAdmin), role:t(STR.roleAdmin), time:new Date().toISOString(), type:'admin-setup'});
       sessionStorage.setItem('qa_unlocked','1');
       state.auth = null; state.view='home'; state.formTemp = {};
@@ -314,6 +318,7 @@ document.addEventListener('click', e=>{
       const hash = await sha256Hex(p);
       if(hash !== META_CACHE.adminPasswordHash){ showToast(t(STR.wrongPassword)); return; }
       Store.set('qa_currentUserId', '__admin__');
+    subscribePrivateChat();
       pushAccessLog({name:t(STR.roleAdmin), role:t(STR.roleAdmin), time:new Date().toISOString(), type:'admin-login'});
       sessionStorage.setItem('qa_unlocked','1');
       state.auth = null; state.view='home'; state.formTemp = {};
@@ -332,6 +337,7 @@ document.addEventListener('click', e=>{
       else { const u = getUsers().find(x=>x.id===targetId); if(u){ ok = hash===u.passwordHash; name=u.name; role=u.role; } }
       if(!ok){ showToast(t(STR.wrongPassword)); return; }
       Store.set('qa_currentUserId', targetId);
+    subscribePrivateChat();
       markUserKnownOnThisDevice(targetId);
       pushAccessLog({name, role, time:new Date().toISOString(), type:'login'});
       sessionStorage.setItem('qa_unlocked','1');
@@ -351,6 +357,7 @@ document.addEventListener('click', e=>{
       const ok = await verifyBiometric(credId);
       if(!ok){ showToast(t(STR.biometricNotAvailable)); return; }
       Store.set('qa_currentUserId', targetId);
+    subscribePrivateChat();
       markUserKnownOnThisDevice(targetId);
       pushAccessLog({name, role, time:new Date().toISOString(), type:'login-biometric'});
       sessionStorage.setItem('qa_unlocked','1');
@@ -363,6 +370,7 @@ document.addEventListener('click', e=>{
   if(action==='auth-logout'){
     document.querySelectorAll('.modal-overlay').forEach(m=>m.remove());
     Store.set('qa_currentUserId', null);
+    subscribePrivateChat();
     sessionStorage.removeItem('qa_unlocked');
     state.auth = {screen:'welcome'};
     state.formTemp = {};
@@ -480,7 +488,7 @@ document.addEventListener('click', e=>{
     state.view='list'; state.viewSectionId=el.getAttribute('data-section'); state.detailRecord=null; render();
   }
   else if(action==='edit-record'){
-    if(!canManageRecords()){ showToast(LANG==='ar'?'ليس لديك صلاحية التعديل':'You do not have edit permission'); return; }
+    if(!canEditRecords()){ showToast(LANG==='ar'?'ليس لديك صلاحية التعديل':'You do not have edit permission'); return; }
     const sectionId = el.getAttribute('data-section'); const id = el.getAttribute('data-id');
     const rec = getRecords(sectionId).find(r=>r.id===id);
     if(!rec){ showToast(t(STR.noRecords)); return; }

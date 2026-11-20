@@ -582,6 +582,7 @@ const BUILTIN_SECTIONS = [
       {key:'containerDetails', type:'group', label:{ar:'تفاصيل الحاويات', en:'Container Details'},
         fields:[
           {key:'containerNo', type:'text', label:{ar:'رقم الحاوية', en:'Container No.'}},
+          {key:'containerDate', type:'date', label:{ar:'تاريخ الحاوية', en:'Container Date'}},
           {key:'condition', type:'select', label:{ar:'حالة الحاوية', en:'Condition'}, options:[SEL('good','سليمة','Good'),SEL('bad','غير سليمة','Bad')]},
           {key:'qty', type:'number', label:{ar:'الكمية', en:'Qty'}},
           {key:'nc', type:'number', label:{ar:'عدد NC بالحاوية', en:'NC in this Container'}},
@@ -811,9 +812,13 @@ function subscribeAllCoreData(){
   BUILTIN_SECTIONS.forEach(s=> subscribeSection(s.id));
 }
 
+let _privateChatUnsub=null; let _privateChatTarget=null;
 function subscribePrivateChat(){
   const user=getCurrentUser(); if(!user) return;
-  qaCol('privateMessages/items').where('targetUserId','==',user.id).orderBy('time','desc').limit(30).onSnapshot(snap=>{
+  if(_privateChatTarget===user.id && _privateChatUnsub) return;
+  if(_privateChatUnsub) _privateChatUnsub();
+  _privateChatTarget=user.id;
+  _privateChatUnsub=qaCol('privateMessages/items').where('targetUserId','==',user.id).orderBy('time','desc').limit(30).onSnapshot(snap=>{
     PRIVATE_CHAT_CACHE.list=snap.docs.map(d=>({id:d.id,...d.data()}));
     const unseen=PRIVATE_CHAT_CACHE.list.find(m=>!m.seen);
     if(unseen && _appBooted && state.auth===null){ showToast((LANG==='ar'?'لديك متابعة من ':'You have a follow-up from ')+(unseen.fromName||'Engineer')); }
@@ -875,6 +880,9 @@ function saveRecordRemote(sectionId, record){
     record.userId = user.id;
     record.createdByName = record.createdByName || user.name;
     record.createdByRole = record.createdByRole || roleOf(user);
+    record.lastEditedById = user.id;
+    record.lastEditedByName = user.name;
+    record.lastEditedByRole = roleOf(user);
   }
   record._updated = new Date().toISOString();
   if(!record.workStatus) record.workStatus='working';
@@ -952,6 +960,7 @@ function canUseSection(){ return !!getCurrentUser(); }
 function canOpenDashboard(){ return hasRoleAtLeast('Supervisor'); }
 function canOpenMonthly(){ return hasRoleAtLeast('Engineer'); }
 function canOpenSettings(){ return hasRoleAtLeast('Supervisor') || isAdmin(); }
+function canEditRecords(){ return !!getCurrentUser(); }
 function canManageRecords(){ return hasRoleAtLeast('Engineer'); }
 function isSupervisor(){ return roleOf()==='Supervisor' || roleOf()==='Manager' || roleOf()==='Main Admin'; }
 function requiresSupervisorApproval(record){ const d=recordDateISO(record); return !!d && d >= '2026-11-01'; }

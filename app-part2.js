@@ -206,8 +206,9 @@ function renderChat() {
     `;
   }).join('');
 
+  const privateHtml=PRIVATE_CHAT_CACHE.list.length ? `<section class="card" style="margin-bottom:12px;"><div class="section-title"><h3 style="margin:0;">🔔 ${LANG==='ar'?'المتابعات الخاصة':'Private follow-ups'}</h3></div>${PRIVATE_CHAT_CACHE.list.map(m=>`<div class="record-card" style="margin-top:8px;"><b>${esc(m.fromName||'Engineer')}</b><div class="meta">${esc(m.text)}</div><div class="meta">${m.recordId?esc((LANG==='ar'?'مرتبطة بالسجل: ':'Linked record: ')+m.recordId):''} · ${esc(m.time||'')}</div></div>`).join('')}</section>` : '';
   return `
-    <div class="section-title"><h2>💬 ${esc(t(STR.chat))}</h2></div>
+    <div class="section-title"><h2>💬 ${esc(t(STR.chat))}</h2></div>${privateHtml}
     <div class="chat-container">
       <div class="chat-messages">${msgsHtml}</div>
       <div class="chat-input-area">
@@ -417,7 +418,7 @@ function renderWorkStatusControl(sectionId, record){
 function renderRecordActions(sectionId, recordId){
   const rec=getRecords(sectionId).find(r=>r.id===recordId) || {};
   const follow=(hasRoleAtLeast('Engineer') && rec.userId && rec.userId!==getCurrentUser()?.id) ? `<button class="btn btn-quiet btn-sm" data-action="send-followup-record" data-section="${sectionId}" data-id="${recordId}">${LANG==='ar'?'متابعة':'Follow up'}</button>` : '';
-  return `<div class="record-actions"><button class="btn btn-primary btn-sm" data-action="view-record" data-section="${sectionId}" data-id="${recordId}">${LANG==='ar'?'عرض':'View'}</button><button class="btn btn-quiet btn-sm" data-action="share-record-pdf" data-section="${sectionId}" data-id="${recordId}">PDF</button>${follow}${canManageRecords()?`<button class="btn btn-quiet btn-sm" data-action="edit-record" data-section="${sectionId}" data-id="${recordId}">${LANG==='ar'?'تعديل':'Edit'}</button><button class="btn btn-danger btn-sm" data-action="delete-record" data-section="${sectionId}" data-id="${recordId}" title="${esc(t(STR.delete))}">×</button>`:''}</div>`;
+  return `<div class="record-actions"><button class="btn btn-primary btn-sm" data-action="view-record" data-section="${sectionId}" data-id="${recordId}">${LANG==='ar'?'عرض':'View'}</button><button class="btn btn-quiet btn-sm" data-action="share-record-pdf" data-section="${sectionId}" data-id="${recordId}">PDF</button>${follow}${canEditRecords()?`<button class="btn btn-quiet btn-sm" data-action="edit-record" data-section="${sectionId}" data-id="${recordId}">${LANG==='ar'?'تعديل':'Edit'}</button>`:''}${canManageRecords()?`<button class="btn btn-danger btn-sm" data-action="delete-record" data-section="${sectionId}" data-id="${recordId}" title="${esc(t(STR.delete))}">×</button>`:''}</div>`;
 }
 function detailValue(label, value, isHtml = false){
   const shown = value === 0 ? '0' : (value == null || value === '' ? '—' : String(value));
@@ -445,7 +446,7 @@ function renderRecordDetail(sectionId, record){
   if(!section || !record) return `<div class="empty-state">${LANG==='ar'?'تعذر العثور على السجل':'Record not found'}</div>`;
   const identity = sectionId==='containers' ? record.blNumber : sectionId==='trucks' ? record.truckNo : (record.product || record.blNumber);
   const fields = section.fields.map(field=>renderDetailField(section, field, record[field.key])).join('');
-  return `<div class="detail-workspace"><div class="detail-header"><div><div class="form-workspace-kicker">${esc(t(section.name))}</div><h1>${esc(identity||t(section.name))}</h1><p>${LANG==='ar'?'عرض كامل لتفاصيل العملية وسجلها التشغيلي':'Complete operational record details'}</p></div><button class="btn" data-action="back-to-list" data-section="${sectionId}">${LANG==='ar'?'العودة إلى السجل':'Back to register'}</button></div><div class="detail-summary">${detailValue(LANG==='ar'?'التاريخ':'Date',record.date)}${detailValue(LANG==='ar'?'آخر تحديث':'Last updated',record._updated||record._created)}${detailValue(LANG==='ar'?'أنشأ السجل':'Created by',record.createdByName||'—')}<div class="detail-item"><span class="detail-label">${LANG==='ar'?'حالة العملية':'Work status'}</span>${renderWorkStatusControl(sectionId, record)}</div></div>${fields}<div class="detail-footer"><button class="btn btn-quiet" data-action="edit-record" data-section="${sectionId}" data-id="${record.id}">${LANG==='ar'?'تعديل العملية':'Edit record'}</button><button class="btn btn-primary" data-action="share-record-pdf" data-section="${sectionId}" data-id="${record.id}">PDF</button></div></div>`;
+  return `<div class="detail-workspace"><div class="detail-header"><div><div class="form-workspace-kicker">${esc(t(section.name))}</div><h1>${esc(identity||t(section.name))}</h1><p>${LANG==='ar'?'عرض كامل لتفاصيل العملية وسجلها التشغيلي':'Complete operational record details'}</p></div><button class="btn" data-action="back-to-list" data-section="${sectionId}">${LANG==='ar'?'العودة إلى السجل':'Back to register'}</button></div><div class="detail-summary">${detailValue(LANG==='ar'?'التاريخ':'Date',record.date)}${detailValue(LANG==='ar'?'آخر تحديث':'Last updated',record._updated||record._created)}${detailValue(LANG==='ar'?'أنشأ السجل':'Created by',record.createdByName||'—')}${detailValue(LANG==='ar'?'آخر تعديل بواسطة':'Last edited by',record.lastEditedByName||record.createdByName||'—')}<div class="detail-item"><span class="detail-label">${LANG==='ar'?'حالة العملية':'Work status'}</span>${renderWorkStatusControl(sectionId, record)}</div></div>${fields}<div class="detail-footer"><button class="btn btn-quiet" data-action="edit-record" data-section="${sectionId}" data-id="${record.id}">${LANG==='ar'?'تعديل العملية':'Edit record'}</button><button class="btn btn-primary" data-action="share-record-pdf" data-section="${sectionId}" data-id="${record.id}">PDF</button></div></div>`;
 }
 function renderRecordTable(section, records){
   const isShipment = section.id==='containers';
@@ -586,7 +587,7 @@ function renderField(f, record){
         }
         if(sf.type==='textarea') return `<div class="field" style="grid-column:1/-1">${subLabel}<textarea data-field="${f.key}.${idx}.${sf.key}">${esc(sval||'')}</textarea></div>`;
         if(sf.type==='unit') return `<div class="field">${subLabel}<input type="text" list="unitOptionsList" data-field="${f.key}.${idx}.${sf.key}" value="${esc(sval||'')}"></div>`;
-        const inputType = 'text';
+        const inputType = sf.type==='date' ? 'date' : 'text';
         const extraAttrs = sf.type==='number' ? ' inputmode="decimal"' : '';
         const dateAttrs = sf.type==='date' ? ' inputmode="text" autocomplete="off" placeholder="YYYY-MM-DD"' : '';
         return `<div class="field">${subLabel}<input type="${inputType}"${extraAttrs}${dateAttrs} data-field="${f.key}.${idx}.${sf.key}" value="${esc(sval!=null?sval:'')}"></div>`;

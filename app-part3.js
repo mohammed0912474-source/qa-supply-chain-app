@@ -132,7 +132,27 @@ function renderBuilder(){
 }
 
 /* ===================== CSV / Export ===================== */
+function flattenTruckRecordForExport(section, r){
+  // Match the supplied workbook order and keep Products Loaded readable.
+  const ordered=['date','location','wh','truckNo','destination','transporter','driverName','driverPhone','products','orderType','orderTypeComment','cleaning','tarpFloor','tarpCover','operationType','inspectionResult','remark'];
+  const byKey=Object.fromEntries(section.fields.map(f=>[f.key,f])); const out={};
+  ordered.forEach(key=>{
+    const f=byKey[key]; if(!f) return;
+    if(key==='products'){
+      const rows=asArray(r.products).map((item,i)=>{
+        const bits=[`#${i+1}`];
+        [['product','Product'],['qty','Qty (Manual)'],['unit','Unit'],['productionDate','Production Date'],['expiryDate','Expiry Date']].forEach(([k,label])=>{ if(item[k]!=null && String(item[k])!=='') bits.push(`${label}: ${item[k]}`); });
+        return bits.join(' | ');
+      });
+      out[t(f.label)]=rows.join('\n');
+    } else if(f.type==='select'){
+      const opt=(f.options||[]).find(o=>o.value===r[key]); out[t(f.label)]=opt?t(opt.label):(r[key]||'');
+    } else out[t(f.label)]=r[key]!=null?r[key]:'';
+  });
+  return out;
+}
 function flattenRecordForExport(section, r){
+  if(section.id==='trucks') return flattenTruckRecordForExport(section,r);
   const out = {};
   section.fields.forEach(f=>{
     if(f.type==='group'){
@@ -223,6 +243,10 @@ async function exportSectionXLSX(sectionId, filterFn, filenameOverride){
   if(!ok || !window.XLSX){ exportSectionCSV(sectionId, filterFn); showToast(t(STR.xlsxOfflineFallback)); return; }
   const ws = XLSX.utils.json_to_sheet(flat);
   ws['!cols'] = computeColumnWidths(flat);
+  if(section.id==='trucks'){
+    const headers=Object.keys(flat[0]||{}); const productCol=headers.indexOf(t((section.fields.find(f=>f.key==='products')||{}).label||{ar:'Products Loaded',en:'Products Loaded'}));
+    if(productCol>=0){ ws['!cols'][productCol]={wch:48}; for(let row=1; row<=flat.length; row++){ const cell=XLSX.utils.encode_cell({r:row,c:productCol}); if(ws[cell]) ws[cell].s={alignment:{wrapText:true,vertical:'top'}}; } }
+  }
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, section.id.slice(0,28));
   const filename = filenameOverride || `${section.id}_${todayISO()}.xlsx`;
