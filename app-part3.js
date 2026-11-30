@@ -5,7 +5,8 @@ function renderAdminPanel(){
   const users = getUsers();
   const rows = users.map(u=>{
     const roleOptions=ROLE_OPTIONS.filter(r=>r.v!=='Main Admin').map(r=>`<option value="${esc(r.v)}" ${String(u.role||'')===r.v?'selected':''}>${esc(t(r.l))}</option>`).join('');
-    return `<div class="record-card"><div class="top"><div><div class="main">${esc(u.name)} ${u.isAdmin?'👑':''}</div><div class="meta">${esc(u.role||'')} ${u.biometricCredId?'· 🔒':''} ${u.isAdmin?'· '+esc(t(STR.roleAdmin)):''}</div></div><div class="actions">${hasRoleAtLeast('Engineer')&&!u.isAdmin?`<button class="btn btn-outline btn-sm" data-action="send-followup" data-id="${u.id}">${LANG==='ar'?'متابعة':'Follow up'}</button>`:''}${hasRoleAtLeast('Manager')&&!u.isAdmin?`<select data-action="change-user-role" data-id="${u.id}">${roleOptions}</select>${isAdmin()?`<button class="btn btn-success btn-sm" data-action="toggle-user-admin" data-id="${u.id}">${esc(t(STR.makeAdmin))}</button>`:''}<button class="btn btn-danger btn-sm" data-action="revoke-user" data-id="${u.id}">${esc(t(STR.revokeUser))}</button>`:''}</div></div></div>`;
+    const roleControl=isAdmin()&&!u.isAdmin&& !String(u.role||'').trim() ? `<select data-action="change-user-role" data-id="${u.id}"><option value="">${LANG==='ar'?'اختر الوظيفة':'Select role'}</option>${roleOptions}</select>` : (u.role ? `<span class="role-locked">${esc(u.role)} 🔒</span>` : '');
+    return `<div class="record-card"><div class="top"><div><div class="main">${esc(u.name)} ${u.isAdmin?'👑':''}</div><div class="meta">${esc(u.role||'')} ${u.biometricCredId?'· 🔒':''} ${u.isAdmin?'· '+esc(t(STR.roleAdmin)):''}</div></div><div class="actions">${hasRoleAtLeast('Engineer')&&!u.isAdmin?`<button class="btn btn-outline btn-sm" data-action="send-followup" data-id="${u.id}">${LANG==='ar'?'متابعة':'Follow up'}</button>`:''}${hasRoleAtLeast('Engineer')&&!u.isAdmin?`${roleControl}${isAdmin()?`<button class="btn btn-success btn-sm" data-action="toggle-user-admin" data-id="${u.id}">${esc(t(STR.makeAdmin))}</button>`:''}<button class="btn btn-danger btn-sm" data-action="revoke-user" data-id="${u.id}">${esc(t(STR.revokeUser))}</button>`:''}</div></div></div>`;
   }).join('');
   return `
   <div class="card">
@@ -141,12 +142,12 @@ function flattenTruckRecordForExport(section, r){
     if(key==='products'){
       const rows=asArray(r.products).map((item,i)=>{
         const bits=[`#${i+1}`];
-        [['product','Product'],['qty','Qty (Manual)'],['unit','Unit'],['productionDate','Production Date'],['expiryDate','Expiry Date']].forEach(([k,label])=>{ if(item[k]!=null && String(item[k])!=='') bits.push(`${label}: ${item[k]}`); });
+        [['product','Product'],['billNo','Bill No'],['qty','Qty (Manual)'],['unit','Unit'],['productionDate','Production Date'],['expiryDate','Expiry Date']].forEach(([k,label])=>{ if(item[k]!=null && String(item[k])!=='') bits.push(`${label}: ${item[k]}`); });
         return bits.join(' | ');
       });
       out[t(f.label)]=rows.join('\n');
     } else if(f.type==='select'){
-      const opt=(f.options||[]).find(o=>o.value===r[key]); out[t(f.label)]=opt?t(opt.label):(r[key]||'');
+      const opt=(f.options||[]).find(o=>o.value===r[key]); out[t(f.label)]=key==='operationType'?operationTypeLabel(r[key]):(opt?t(opt.label):(r[key]||''));
     } else out[t(f.label)]=r[key]!=null?r[key]:'';
   });
   return out;
@@ -171,7 +172,7 @@ function flattenRecordForExport(section, r){
       out[t(f.label)] = (r[f.key]||[]).length + ' ' + (LANG==='ar'?'صورة':'photo(s)');
     } else if(f.type==='select'){
       const opt = (f.options||[]).find(o=>o.value===r[f.key]);
-      out[t(f.label)] = opt ? t(opt.label) : (r[f.key]||'');
+      out[t(f.label)] = f.key==='operationType' ? operationTypeLabel(r[f.key]) : (opt ? t(opt.label) : (r[f.key]||''));
     } else if(f.type==='computed'){
       let v; try{ v = f.compute(r); }catch(e){ v=null; }
       out[t(f.label)] = (v==null||isNaN(v)) ? '' : v.toFixed(2)+'%';
@@ -350,7 +351,7 @@ function loadScriptWithFallback(urls){
 
 function pdfFieldValue(f, record){
   const val = record[f.key];
-  if(f.type==='select'){ const opt=(f.options||[]).find(o=>o.value===val); return opt? esc(t(opt.label)) : (val? esc(val):'—'); }
+  if(f.type==='select'){ if(f.key==='operationType') return esc(operationTypeLabel(val)||'—'); const opt=(f.options||[]).find(o=>o.value===val); return opt? esc(t(opt.label)) : (val? esc(val):'—'); }
   if(f.type==='computed'){ let v; try{ v=f.compute(record); }catch(e){ v=null; } return (v==null||isNaN(v))?'—':(v.toFixed(2)+'%'); }
   if(f.type==='multiDate'){ const arr=val||[]; return arr.length? arr.map(i=>`${esc(i.prod||'')} → ${esc(i.exp||'')}`).join('<br>') : '—'; }
   if(f.type==='textarea') return val? esc(val).replace(/\n/g,'<br>') : '—';
@@ -443,7 +444,7 @@ function renderRecordPrintHtml(section, record, imageMap){
     const itemsHtml = items.map((item,i)=>{
       const subRows = normalSub.map(sf=>{
         let val = item[sf.key];
-        if(sf.type==='select'){ const opt=(sf.options||[]).find(o=>o.value===val); val = opt? t(opt.label): val; }
+        if(sf.type==='select'){ const opt=(sf.options||[]).find(o=>o.value===val); val = sf.key==='operationType' ? operationTypeLabel(val) : (opt? t(opt.label): val); }
         return `<tr><td class="pf-label">${esc(t(sf.label))}</td><td class="pf-value">${val!=null && val!==''? esc(val):'—'}</td></tr>`;
       }).join('');
       const subImages = imageSub.map(sf=>{
@@ -822,7 +823,7 @@ function showAccountModal(required=false){
     </div>
     <div class="record-card"><div class="main">${esc(t(STR.loggedInAs))}: ${esc(user?user.name:'')}</div><div class="meta">${esc(user?(user.role||''):'')}</div><div class="meta">${LANG==='ar'?'رقم الهاتف':'Phone'}: ${esc(user?(user.phone||'—'):'—')}</div><div class="meta">${LANG==='ar'?'البريد الإلكتروني':'Email'}: ${esc(user?(user.email||'—'):'—')}</div></div>
     <div class="field" style="margin-top:12px;"><label>${LANG==='ar'?'اسم المستخدم':'Username'}</label><input type="text" id="profileName" value="${esc(user?user.name:'')}"></div>
-    <div class="field"><label>${LANG==='ar'?'المسمى الوظيفي':'Job title'}</label>${user?.isAdmin ? `<input type="text" id="profileRole" value="${esc(t(STR.roleAdmin))}" readonly>` : `<select id="profileRole">${[...ROLE_OPTIONS.filter(r=>r.v!=='Main Admin'), ...(user?.role==='Officer'?[{v:'Officer',l:{ar:'مسؤول (قديم)',en:'Officer (legacy)'}}]:[])].map(r=>`<option value="${esc(r.v)}" ${String(user?.role||'')===r.v?'selected':''}>${esc(t(r.l))}</option>`).join('')}</select>`}<div class="hint">${LANG==='ar'?'تحدد الصلاحيات من هذا المسمى. الصلاحيات العليا تمنحها الإدارة.':'Permissions are derived from this title. Higher roles are granted by management.'}</div></div>
+    <div class="field"><label>${LANG==='ar'?'المسمى الوظيفي':'Job title'}</label>${user?.isAdmin ? `<input type="text" id="profileRole" value="${esc(t(STR.roleAdmin))}" readonly>` : `<select id="profileRole" ${user?.role?'disabled':''}>${ROLE_OPTIONS.filter(r=>r.v!=='Main Admin').map(r=>`<option value="${esc(r.v)}" ${String(user?.role||'')===r.v?'selected':''}>${esc(t(r.l))}</option>`).join('')}</select>`}<div class="hint">${LANG==='ar'?'تحدد الصلاحيات من هذا المسمى. الصلاحيات العليا تمنحها الإدارة.':'Permissions are derived from this title. Higher roles are granted by management.'}</div></div>
     <div class="field"><label>${LANG==='ar'?'رقم الهاتف':'Phone number'}</label><input type="tel" id="profilePhone" value="${esc(user?(user.phone||''):'')}" autocomplete="tel"></div>
     <div class="field"><label>${LANG==='ar'?'البريد الإلكتروني':'Email address'}</label><input type="email" id="profileEmail" value="${esc(user?(user.email||''):'')}" autocomplete="email"></div>
     <button class="btn btn-primary btn-block" style="margin-top:10px;" data-action="auth-save-profile">${LANG==='ar'?'حفظ الملف الشخصي':'Save profile'}</button>

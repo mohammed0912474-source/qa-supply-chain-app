@@ -198,6 +198,17 @@ function workStatusOf(record){
 }
 function isCompleted(record){ return workStatusOf(record) === 'completed' && isApproved(record); }
 function completedOnly(records){ return (records||[]).filter(isCompleted); }
+/* Legacy operation values are retained in stored records but have one display/analytics meaning. */
+function canonicalOperationType(value){
+  const key=String(value==null?'':value).trim().toLowerCase().replace(/\s+/g,'_');
+  if(key==='off' || key==='off_loading' || key==='loading') return 'loading';
+  if(key==='cross' || key==='cross_loading') return 'cross_loading';
+  return key || '__unspecified__';
+}
+function operationTypeLabel(value){
+  const key=canonicalOperationType(value);
+  return key==='cross_loading' ? 'Cross Loading' : key==='loading' ? 'Loading' : value || '';
+}
 function workStatusLabel(status){
   return status === 'completed'
     ? (LANG === 'ar' ? 'منتهية' : 'Completed')
@@ -565,6 +576,7 @@ const BUILTIN_SECTIONS = [
       {key:'date', type:'date', label:{ar:'التاريخ', en:'Date'}, required:true},
       {key:'blNumber', type:'text', label:{ar:'رقم البوليصة', en:'BL Number'}, required:true},
       {key:'location', type:'text', label:{ar:'الموقع', en:'Location'}},
+      {key:'wh', type:'text', label:{ar:'المخزن', en:'WH'}},
       {key:'readyForDispatch', type:'select', label:{ar:'جاهز للتوزيع', en:'Ready for Dispatch'},
         options:[SEL('yes','نعم','Yes'), SEL('no','لا','No'), SEL('pending','قيد الانتظار','Pending')]},
       {key:'transportMethod', type:'select', label:{ar:'طريقة النقل', en:'Transport Method'},
@@ -578,11 +590,13 @@ const BUILTIN_SECTIONS = [
       {key:'productDesc', type:'text', label:{ar:'المنتج ووصفه', en:'Product & Description'}, required:true},
       {key:'unit', type:'unit', label:{ar:'الوحدة', en:'Unit'}},
       {key:'operationType', type:'select', label:{ar:'نوع العملية', en:'Operation Type'}, required:true,
-        options:[SEL('cross','Cross Loading','Cross Loading'), SEL('off','Off Loading','Off Loading')]},
+        options:[SEL('cross','Cross Loading','Cross Loading'), SEL('loading','Loading','Loading')]},
       {key:'containerDetails', type:'group', label:{ar:'تفاصيل الحاويات', en:'Container Details'},
         fields:[
           {key:'containerNo', type:'text', label:{ar:'رقم الحاوية', en:'Container No.'}},
           {key:'containerDate', type:'date', label:{ar:'تاريخ الحاوية', en:'Container Date'}},
+          {key:'productionDate', type:'date', label:{ar:'تاريخ الإنتاج', en:'Production Date'}},
+          {key:'expiryDate', type:'date', label:{ar:'تاريخ الانتهاء', en:'Expiry Date'}},
           {key:'condition', type:'select', label:{ar:'حالة الحاوية', en:'Condition'}, options:[SEL('good','سليمة','Good'),SEL('bad','غير سليمة','Bad')]},
           {key:'qty', type:'number', label:{ar:'الكمية', en:'Qty'}},
           {key:'nc', type:'number', label:{ar:'عدد NC بالحاوية', en:'NC in this Container'}},
@@ -623,6 +637,7 @@ const BUILTIN_SECTIONS = [
       {key:'products', type:'group', label:{ar:'المنتجات المحمّلة (أضف بند لكل منتج)', en:'Products Loaded (add an item per product)'},
         fields:[
           {key:'product', type:'text', label:{ar:'المنتج', en:'Product'}},
+          {key:'billNo', type:'text', label:{ar:'رقم البوليصة', en:'Bill No'}},
           {key:'qty', type:'text', label:{ar:'الكمية (يدوياً)', en:'Qty (Manual)'}},
           {key:'unit', type:'unit', label:{ar:'الوحدة (اكتبها يدوياً لو مختلفة)', en:'Unit (type manually if different)'}},
           {key:'productionDate', type:'date', label:{ar:'تاريخ الإنتاج', en:'Production Date'}},
@@ -634,13 +649,13 @@ const BUILTIN_SECTIONS = [
       {key:'cleaning', type:'select', label:{ar:'النظافة', en:'Cleaning'}, options:[SEL('good','جيدة','Good'),SEL('bad','غير جيدة','Not Good')]},
       {key:'tarpFloor', type:'select', label:{ar:'مشمع سطح الشاحنة', en:'Truck Floor Tarp'}, options:[SEL('avail','متوفر','Available'),SEL('notavail','غير متوفر','Not Available')]},
       {key:'tarpCover', type:'select', label:{ar:'مشمع غطاء الشاحنة', en:'Truck Cover Tarp'}, options:[SEL('avail','متوفر','Available'),SEL('notavail','غير متوفر','Not Available')]},
-      {key:'operationType', type:'select', label:{ar:'نوع العملية', en:'Operation Type'}, required:true, options:[SEL('cross_loading','Cross Loading','Cross Loading'),SEL('off_loading','Off Loading','Off Loading'),SEL('loading','Loading','Loading')]},
+      {key:'operationType', type:'select', label:{ar:'نوع العملية', en:'Operation Type'}, required:true, options:[SEL('cross_loading','Cross Loading','Cross Loading'),SEL('loading','Loading','Loading')]},
       {key:'inspectionResult', type:'select', label:{ar:'نتيجة الفحص', en:'Inspection Result'}, options:[SEL('accepted','مقبولة','Accepted'),SEL('rejected','مرفوضة','Rejected')]},
       {key:'remark', type:'textarea', label:{ar:'ملاحظات', en:'Remark'}},
       {key:'images', type:'image', label:{ar:'صور', en:'Images'}}
     ]
   },
-  { id:'rebacking', builtin:true, icon:'📦♻️', name:{ar:'معالجة المنتجات', en:'Rebacking'}, bgImage:'reback-bg.jpg',
+  { id:'rebacking', builtin:true, icon:'📦♻️', name:{ar:'معالجة المنتجات', en:'Repacking'}, bgImage:'reback-bg.jpg',
     listFields:['date','blNumber','product','processedPercent'],
     fields:[
       {key:'date', type:'date', label:{ar:'التاريخ', en:'Date'}, required:true},

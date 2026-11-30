@@ -12,8 +12,9 @@ document.addEventListener('change', e=>{
     scheduleDraftSave(state.viewSectionId);
   }
   if(el.getAttribute('data-action')==='change-user-role'){
-    if(!hasRoleAtLeast('Manager')) return;
-    const id=el.getAttribute('data-id'); const u=getUsers().find(x=>x.id===id); if(!u || u.isAdmin) return;
+    if(!isAdmin()) { showToast(LANG==='ar'?'تحديد الوظيفة متاح لـ Main Admin فقط':'Only Main Admin can assign a role'); return; }
+    const id=el.getAttribute('data-id'); const u=getUsers().find(x=>x.id===id); if(!u || u.isAdmin || String(u.role||'').trim()) return;
+    if(!ROLE_OPTIONS.some(r=>r.v===el.value && r.v!=='Main Admin')) return;
     saveUserRemote(Object.assign({},u,{role:el.value})).then(()=>showToast(t(STR.savedOk))).catch(()=>showToast(LANG==='ar'?'تعذر حفظ الدور':'Could not save role'));
     return;
   }
@@ -161,9 +162,7 @@ document.addEventListener('click', e=>{
     state.auth = {screen}; render(); return;
   }
   if(action==='auth-goto-admin'){ if(!isAdminSetup()){ Store.set('qa_currentUserId','__admin__'); sessionStorage.setItem('qa_unlocked','1'); state.auth=null; state.view='home'; render(); } else { state.auth = {screen:'adminLogin'}; render(); } return; }
-    subscribePrivateChat();
   if(action==='auth-pick-user'){ const picked=getUsers().find(u=>u.id===el.getAttribute('data-id')); if(picked && picked.isAdmin){ Store.set('qa_currentUserId',picked.id); sessionStorage.setItem('qa_unlocked','1'); state.auth=null; state.view='home'; render(); } else { state.auth = {screen:'lock', targetUserId: el.getAttribute('data-id')}; render(); } return; }
-    subscribePrivateChat();
   if(action==='auth-find-account'){
     const name = (document.getElementById('findAccountName').value||'').trim();
     if(!name){ showToast(t(STR.requiredMissing)); return; }
@@ -185,7 +184,8 @@ document.addEventListener('click', e=>{
     const name = (nameEl.value||'').trim();
     const phone = ((phoneEl&&phoneEl.value)||'').trim();
     const email = ((emailEl&&emailEl.value)||'').trim();
-    const role = ((roleEl&&roleEl.value)||user.role||'Inspector').trim();
+    const selectedRole = ((roleEl&&roleEl.value)||'').trim();
+    const role = String(user.role||'').trim() || selectedRole;
     if(!name || !role || !phone || !email){ showToast(LANG==='ar'?'أكمل الاسم والمسمى الوظيفي والهاتف والبريد الإلكتروني':'Complete name, job title, phone and email'); return; }
     if(email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ showToast(LANG==='ar'?'صيغة البريد الإلكتروني غير صحيحة':'Invalid email format'); return; }
     if(phone && !/^[+]?[\d\s()-]{6,20}$/.test(phone)){ showToast(LANG==='ar'?'صيغة رقم الهاتف غير صحيحة':'Invalid phone number'); return; }
@@ -197,6 +197,12 @@ document.addEventListener('click', e=>{
         document.querySelectorAll('.modal-overlay').forEach(m=>m.remove()); render(); showToast(t(STR.savedOk));
       }).catch(err=>{ console.warn('Main Admin profile save failed',err); showToast(LANG==='ar'?'تعذر حفظ ملف المسؤول الرئيسي':'Could not save Main Admin profile'); });
       return;
+    }
+    if(String(user.role||'').trim() && selectedRole && selectedRole!==String(user.role).trim()){
+      showToast(LANG==='ar'?'لا يمكن تغيير المسمى الوظيفي بعد اعتماده':'The job title is locked after assignment'); return;
+    }
+    if(!ROLE_OPTIONS.some(r=>r.v===role && r.v!=='Main Admin')){
+      showToast(LANG==='ar'?'اختر مسمى وظيفياً صحيحاً':'Choose a valid job title'); return;
     }
     // Keep the previous values so a failed write does not leave the UI lying.
     const prev = {name:user.name, phone:user.phone, email:user.email, role:user.role, profileCompleted:user.profileCompleted};
@@ -403,9 +409,10 @@ document.addEventListener('click', e=>{
     return;
   }
   if(action==='change-user-role'){
-    if(!hasRoleAtLeast('Manager')) return;
-    const id=el.getAttribute('data-id'); const u=getUsers().find(x=>x.id===id); if(!u || u.isAdmin) return;
-    const role=el.value; saveUserRemote(Object.assign({},u,{role})).then(()=>showToast(t(STR.savedOk))).catch(()=>showToast(LANG==='ar'?'تعذر حفظ الدور':'Could not save role'));
+    if(!isAdmin()) { showToast(LANG==='ar'?'تحديد الوظيفة متاح لـ Main Admin فقط':'Only Main Admin can assign a role'); return; }
+    const id=el.getAttribute('data-id'); const u=getUsers().find(x=>x.id===id); if(!u || u.isAdmin || String(u.role||'').trim()) return;
+    const role=el.value; if(!ROLE_OPTIONS.some(r=>r.v===role && r.v!=='Main Admin')) return;
+    saveUserRemote(Object.assign({},u,{role})).then(()=>showToast(t(STR.savedOk))).catch(()=>showToast(LANG==='ar'?'تعذر حفظ الدور':'Could not save role'));
     return;
   }
   if(action==='open-reset-modal'){
