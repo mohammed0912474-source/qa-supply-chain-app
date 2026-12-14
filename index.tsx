@@ -16,6 +16,7 @@ import {
 
 import { ScreenContainer } from "@/components/screen-container";
 import { useColors } from "@/hooks/use-colors";
+import { useThemeContext } from "@/lib/theme-provider";
 import {
   availableMonths,
   completedMonthlyRecords,
@@ -46,6 +47,7 @@ type Profile = {
 const RECORDS_KEY = "qa-supply-chain.records.v1";
 const PROFILE_KEY = "qa-supply-chain.profile.v1";
 const FOLLOWUPS_KEY = "qa-supply-chain.followups.v1";
+const THEME_KEY = "qa-supply-chain.theme.v1";
 const DEFAULT_PROFILE: Profile = {
   name: "مسؤول الجودة",
   phone: "",
@@ -514,6 +516,7 @@ function Field({
 
 export default function HomeScreen() {
   const colors = useColors();
+  const { colorScheme, setColorScheme } = useThemeContext();
   const [activeView, setActiveView] = useState<AppView>("home");
   const [records, setRecords] = useState<SupplyRecord[]>(SAMPLE_RECORDS);
   const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
@@ -546,6 +549,12 @@ export default function HomeScreen() {
     });
   }, []);
 
+  useEffect(() => {
+    AsyncStorage.getItem(THEME_KEY).then((savedTheme) => {
+      if (savedTheme === "light" || savedTheme === "dark") setColorScheme(savedTheme);
+    });
+  }, [setColorScheme]);
+
   const months = useMemo(() => availableMonths(records), [records]);
   const currentMonth = months[0] ?? "2026-10";
   const completedCurrentMonth = useMemo(() => completedMonthlyRecords(records, currentMonth), [records, currentMonth]);
@@ -577,6 +586,12 @@ export default function HomeScreen() {
     updateRecord(recordId, { followUpActive: true });
   };
 
+  const toggleTheme = () => {
+    const nextTheme = colorScheme === "light" ? "dark" : "light";
+    setColorScheme(nextTheme);
+    void AsyncStorage.setItem(THEME_KEY, nextTheme);
+  };
+
   const saveProfile = async () => {
     await AsyncStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
     setProfileSaved(true);
@@ -603,17 +618,26 @@ export default function HomeScreen() {
   return (
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-background">
       <View style={styles.appShell} accessibilityRole="summary" nativeID="main-content" role="main" aria-label="المحتوى الرئيسي لمنظومة الجودة وسلسلة الإمداد">
-        <View style={[styles.topBar, { borderBottomColor: colors.border }]}>
+          <View style={[styles.topBar, { borderBottomColor: colors.border, backgroundColor: colors.surface }]}>
           <View style={styles.brandBlock}>
             <View style={[styles.brandMark, { backgroundColor: colors.primary }]}>
-              <MaterialIcons name="verified" size={22} color="#FFFFFF" />
+              <MaterialIcons name="verified-user" size={21} color="#FFFFFF" />
             </View>
             <View>
               <Text style={[styles.brandTitle, { color: colors.foreground }]}>QA Supply Chain</Text>
               <Text style={[styles.brandSubtitle, { color: colors.muted }]}>منظومة الجودة وسلسلة الإمداد</Text>
             </View>
           </View>
-          <Pressable onPress={() => setActiveView("profile")} accessibilityRole="button" accessibilityLabel="فتح الملف الشخصي">
+          <View style={styles.topBarActions}>
+            <Pressable
+              onPress={toggleTheme}
+              accessibilityRole="button"
+              accessibilityLabel="تبديل المظهر"
+              style={[styles.themeButton, { backgroundColor: `${colors.primary}12`, borderColor: colors.border }]}
+            >
+              <MaterialIcons name={colorScheme === "light" ? "dark-mode" : "light-mode"} size={18} color={colors.primary} />
+            </Pressable>
+            <Pressable onPress={() => setActiveView("profile")} accessibilityRole="button" accessibilityLabel="فتح الملف الشخصي">
             {profile.avatarUrl ? (
               <Image source={{ uri: profile.avatarUrl }} style={styles.avatar} />
             ) : (
@@ -621,7 +645,8 @@ export default function HomeScreen() {
                 <Text style={[styles.avatarLetter, { color: colors.primary }]}>{profile.name.slice(0, 1)}</Text>
               </View>
             )}
-          </Pressable>
+            </Pressable>
+          </View>
         </View>
 
         <View style={[styles.viewNav, { backgroundColor: colors.surface, borderColor: colors.border }]} accessibilityRole="tablist">
@@ -799,23 +824,25 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   appShell: { flex: 1 },
-  topBar: { minHeight: 72, paddingHorizontal: 20, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  topBar: { minHeight: 76, paddingHorizontal: 18, paddingVertical: 13, borderBottomWidth: StyleSheet.hairlineWidth, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   brandBlock: { flexDirection: "row", alignItems: "center", gap: 11 },
-  brandMark: { width: 42, height: 42, borderRadius: 13, alignItems: "center", justifyContent: "center" },
-  brandTitle: { fontSize: 16, fontWeight: "800", letterSpacing: 0.1 },
+  brandMark: { width: 40, height: 40, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  brandTitle: { fontSize: 15, fontWeight: "900", letterSpacing: 0.1 },
   brandSubtitle: { fontSize: 11, marginTop: 2 },
+  topBarActions: { flexDirection: "row", alignItems: "center", gap: 8 },
+  themeButton: { width: 36, height: 36, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   avatar: { width: 40, height: 40, borderRadius: 20 },
   avatarFallback: { alignItems: "center", justifyContent: "center" },
   avatarLetter: { fontSize: 18, fontWeight: "800" },
-  viewNav: { marginHorizontal: 16, marginTop: 14, padding: 4, borderRadius: 14, borderWidth: 1, flexDirection: "row", gap: 3 },
-  viewNavItem: { flex: 1, minHeight: 39, borderRadius: 10, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
-  viewNavText: { fontSize: 12, fontWeight: "700" },
-  scrollContent: { paddingHorizontal: 18, paddingTop: 22, paddingBottom: 34, gap: 17 },
+  viewNav: { marginHorizontal: 14, marginTop: 12, padding: 4, borderRadius: 15, borderWidth: 1, flexDirection: "row", gap: 3, shadowColor: "#102C46", shadowOpacity: 0.05, shadowRadius: 8, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
+  viewNavItem: { flex: 1, minHeight: 40, borderRadius: 11, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 5 },
+  viewNavText: { fontSize: 11, fontWeight: "800" },
+  scrollContent: { paddingHorizontal: 16, paddingTop: 21, paddingBottom: 34, gap: 15 },
   greetingBlock: { gap: 5 },
   eyebrow: { fontSize: 11, fontWeight: "800", letterSpacing: 0.3 },
   pageTitle: { fontSize: 28, fontWeight: "900", letterSpacing: -0.5 },
   pageIntro: { fontSize: 13, lineHeight: 21, maxWidth: 520 },
-  highlightCard: { borderRadius: 20, padding: 19, backgroundColor: "#126E73", flexDirection: "row", overflow: "hidden", minHeight: 145 },
+  highlightCard: { borderRadius: 18, padding: 18, backgroundColor: "#102C46", flexDirection: "row", overflow: "hidden", minHeight: 138, shadowColor: "#102C46", shadowOpacity: 0.18, shadowRadius: 12, shadowOffset: { width: 0, height: 6 }, elevation: 3 },
   highlightCopy: { flex: 1, gap: 7 },
   highlightEyebrow: { color: "#A9E0DB", fontSize: 11, fontWeight: "800" },
   highlightTitle: { color: "#FFFFFF", fontSize: 19, lineHeight: 26, fontWeight: "800" },
@@ -825,13 +852,13 @@ const styles = StyleSheet.create({
   sectionHeading: { fontSize: 17, fontWeight: "800" },
   sectionSubheading: { fontSize: 11, marginTop: 3 },
   linkText: { fontSize: 12, fontWeight: "800" },
-  metricsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  metricCard: { borderRadius: 16, borderWidth: 1, padding: 13, minHeight: 119, flexGrow: 1, flexBasis: "45%", gap: 7 },
+  metricsGrid: { flexDirection: "row", flexWrap: "wrap", gap: 9 },
+  metricCard: { borderRadius: 14, borderWidth: 1, padding: 12, minHeight: 112, flexGrow: 1, flexBasis: "45%", gap: 6, shadowColor: "#102C46", shadowOpacity: 0.04, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   metricIcon: { width: 33, height: 33, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   metricLabel: { fontSize: 11, lineHeight: 16 },
   metricValue: { fontSize: 21, fontWeight: "900", marginTop: "auto" },
   metricUnit: { fontSize: 10, fontWeight: "600" },
-  sectionCard: { borderRadius: 17, borderWidth: 1, padding: 15, gap: 14 },
+  sectionCard: { borderRadius: 15, borderWidth: 1, padding: 14, gap: 13, shadowColor: "#102C46", shadowOpacity: 0.04, shadowRadius: 7, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   sectionCardHeader: { flexDirection: "row", alignItems: "center", gap: 11 },
   sectionIcon: { width: 39, height: 39, borderRadius: 12, alignItems: "center", justifyContent: "center" },
   sectionTitleArea: { flex: 1, gap: 3 },
@@ -850,8 +877,8 @@ const styles = StyleSheet.create({
   recordsToolbar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
   addButton: { minHeight: 38, borderRadius: 11, paddingHorizontal: 12, flexDirection: "row", alignItems: "center", gap: 5 },
   addButtonText: { color: "#FFFFFF", fontSize: 12, fontWeight: "800" },
-  filterPanel: { borderWidth: 1, borderRadius: 16, padding: 12, gap: 12 },
-  searchRow: { minHeight: 44, borderWidth: 1, borderColor: "#00000012", borderRadius: 12, paddingHorizontal: 11, flexDirection: "row", alignItems: "center", gap: 8 },
+  filterPanel: { borderWidth: 1, borderRadius: 14, padding: 11, gap: 11 },
+  searchRow: { minHeight: 44, borderWidth: 1, borderColor: "#00000012", borderRadius: 11, paddingHorizontal: 11, flexDirection: "row", alignItems: "center", gap: 8 },
   searchInput: { flex: 1, fontSize: 13, paddingVertical: 0, textAlign: "right" },
   monthRow: { gap: 8 },
   filterLabel: { fontSize: 11, fontWeight: "700" },
@@ -861,7 +888,7 @@ const styles = StyleSheet.create({
   resultHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   resultCount: { fontSize: 14, fontWeight: "800" },
   resultHint: { fontSize: 10 },
-  recordCard: { borderRadius: 16, borderWidth: 1, padding: 14, gap: 12 },
+  recordCard: { borderRadius: 14, borderWidth: 1, padding: 13, gap: 11, shadowColor: "#102C46", shadowOpacity: 0.035, shadowRadius: 6, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   recordTopLine: { flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between" },
   recordTitleBlock: { gap: 4 },
   recordReference: { fontSize: 15, fontWeight: "800" },
@@ -890,9 +917,9 @@ const styles = StyleSheet.create({
   profileRole: { fontSize: 11 },
   fieldBlock: { gap: 7 },
   formLabel: { fontSize: 12, fontWeight: "700" },
-  formInput: { minHeight: 45, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, fontSize: 13, textAlign: "right" },
+  formInput: { minHeight: 45, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12, fontSize: 13, textAlign: "right" },
   formHint: { fontSize: 11, lineHeight: 18 },
-  primaryButton: { minHeight: 47, borderRadius: 13, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7, marginTop: 8 },
+  primaryButton: { minHeight: 46, borderRadius: 11, alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 7, marginTop: 8 },
   primaryButtonText: { color: "#FFFFFF", fontSize: 13, fontWeight: "800" },
   secondaryButton: { minHeight: 42, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 12 },
   secondaryButtonText: { fontSize: 12, fontWeight: "800" },
