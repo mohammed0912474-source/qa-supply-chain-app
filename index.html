@@ -395,6 +395,45 @@ body:has(.tabbar) .site-footer{display:none;}
 .work-toggle{border:1px solid transparent;border-radius:999px;padding:7px 11px;font-weight:800;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s,border-color .2s,color .2s;}
 .work-toggle.working{background:#FFF7E6;color:#A15C00;border-color:#F2C36B;}.work-toggle.completed{background:#E9F8EF;color:#147A3A;border-color:#76C893;}.work-toggle.completed.approved{background:#DDF4FF;color:#075985;border-color:#38BDF8;}.work-toggle .work-dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(255,255,255,.65);}.status-badge.pending{background:#FFF3CD;color:#8A5A00;border:1px solid #F2C36B;padding:6px 9px;border-radius:8px;font-weight:800;white-space:nowrap;}
 .settings-grid,.admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:100%;}.settings-grid .card,.admin-grid .card{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}.settings-grid *,.admin-grid *{max-width:100%;box-sizing:border-box;}.settings-grid button,.admin-grid button,.settings-grid a,.admin-grid a{white-space:normal;overflow-wrap:anywhere;}@media(max-width:700px){.settings-grid,.admin-grid{grid-template-columns:1fr;}.settings-grid .btn,.admin-grid .btn{max-width:100%;}.settings-grid select,.settings-grid input{max-width:100%;}}
+
+    /* Enterprise visual refinement — presentation only; business logic unchanged */
+    :root{
+      --navy:#102C46; --navy2:#1769AA; --accent:#1769AA; --accent-dark:#12588F;
+      --teal:#13A69A; --bg:#F4F7FA; --card:#FFFFFF; --text:#172B3A; --muted:#718096;
+      --border:#D9E3EC; --radius:12px; --shadow-sm:0 1px 3px rgba(16,44,70,.05);
+      --shadow-md:0 4px 14px rgba(16,44,70,.07); --shadow-lg:0 8px 24px rgba(16,44,70,.10);
+    }
+    body{background:var(--bg);color:var(--text);}
+    .app-header{background:var(--navy);box-shadow:0 3px 14px rgba(16,44,70,.18);}
+    .app-header .brand .logo{border-radius:11px;background:#173E60;box-shadow:none;}
+    .container{max-width:1180px;padding:20px 24px calc(92px + env(safe-area-inset-bottom));}
+    .card,.records-panel,.filter-panel,.form-panel,.detail-section,.home-activity{border-radius:14px;box-shadow:var(--shadow-sm);}
+    .home-shell,.operations-shell,.form-workspace,.detail-workspace{gap:16px;}
+    .home-hero,.workspace-header,.form-workspace-header,.detail-header{border-radius:16px;background:linear-gradient(135deg,#102C46 0%,#1769AA 100%);box-shadow:var(--shadow-lg);}
+    .home-kpis,.workspace-metrics{gap:12px;}
+    .home-kpi,.workspace-metric,.stat-card,.kpi-card{border-radius:13px;box-shadow:var(--shadow-sm);}
+    .section-overview-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+    .section-overview-card{border-radius:14px;box-shadow:var(--shadow-sm);transition:transform .16s ease,box-shadow .16s ease;}
+    .section-overview-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);}
+    .section-overview-card--visual{min-height:230px;background:#fff;border:1px solid var(--border);box-shadow:var(--shadow-sm);}
+    .section-card-photo{display:none;}
+    .section-card-overlay{background:transparent;color:var(--text);}
+    .section-overview-card--visual h4,.section-overview-card--visual .caption,.section-overview-card--visual .section-overview-count{color:var(--text);text-shadow:none;}
+    .section-overview-card--visual .caption{max-width:none;}
+    .section-overview-card--visual .section-overview-icon{background:#EEF4FA;color:var(--accent-dark);border:0;}
+    .section-overview-card--visual .btn-primary{background:var(--accent-dark);color:#fff;}
+    .section-overview-card--visual .btn-quiet{background:#F4F7FA;border-color:var(--border);color:var(--navy2);backdrop-filter:none;}
+    .section-overview-card--visual .status-pill.completed{background:#E7F5EE;color:var(--success);}
+    .section-overview-card--visual .status-pill.working{background:#FFF5DF;color:var(--warn);}
+    .records-table th{background:#F4F7FA;color:#53677C;}
+    .field input:focus,.field select:focus,.field textarea:focus,.filter-field input:focus,.filter-field select:focus{box-shadow:0 0 0 3px rgba(23,105,170,.12);}
+    .btn{border-radius:10px;}
+    @media(max-width:760px){
+      .container{padding:13px 12px calc(92px + env(safe-area-inset-bottom));}
+      .section-overview-grid{grid-template-columns:1fr;}
+      .section-overview-card--visual{min-height:218px;}
+      .home-hero,.workspace-header,.form-workspace-header,.detail-header{border-radius:14px;}
+    }
 </style>
 </head>
 <body class="lang-ar">
