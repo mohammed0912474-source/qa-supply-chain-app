@@ -392,7 +392,9 @@ body:has(.tabbar) .site-footer{display:none;}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important;}}
 
 /* Clear operation-state and settings presentation */
-.work-toggle{border:1px solid transparent;border-radius:999px;padding:7px 11px;font-weight:800;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s,border-color .2s,color .2s;}
+ .container-release-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid var(--border);}
+ .container-release-row .status-badge{font-size:11px;}
+ .work-toggle{border:1px solid transparent;border-radius:999px;padding:7px 11px;font-weight:800;display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:background .2s,border-color .2s,color .2s;}
 .work-toggle.working{background:#FFF7E6;color:#A15C00;border-color:#F2C36B;}.work-toggle.completed{background:#E9F8EF;color:#147A3A;border-color:#76C893;}.work-toggle.completed.approved{background:#DDF4FF;color:#075985;border-color:#38BDF8;}.work-toggle .work-dot{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 0 3px rgba(255,255,255,.65);}.status-badge.pending{background:#FFF3CD;color:#8A5A00;border:1px solid #F2C36B;padding:6px 9px;border-radius:8px;font-weight:800;white-space:nowrap;}
 .settings-grid,.admin-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;max-width:100%;}.settings-grid .card,.admin-grid .card{min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-word;}.settings-grid *,.admin-grid *{max-width:100%;box-sizing:border-box;}.settings-grid button,.admin-grid button,.settings-grid a,.admin-grid a{white-space:normal;overflow-wrap:anywhere;}@media(max-width:700px){.settings-grid,.admin-grid{grid-template-columns:1fr;}.settings-grid .btn,.admin-grid .btn{max-width:100%;}.settings-grid select,.settings-grid input{max-width:100%;}}
 
@@ -464,7 +466,8 @@ body:has(.tabbar) .site-footer{display:none;}
 <footer class="site-footer"><a href="privacy.html#privacy">الخصوصية</a> · <a href="privacy.html#terms">شروط الاستخدام</a> · <a href="privacy.html#accessibility">إمكانية الوصول</a> · © 2026 QA Supply Chain</footer>
 
 <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" integrity="sha384-ZaR6mWzmJtrRibZ1Vm7SoHFr8OXjyAuGAXalGDKqbxFT18oi/z+oZLIRFkpeNor1" crossorigin="anonymous"></script>
-<script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" integrity="sha384-Ke0FJhH7LyRqDxZ0wt+/OXV38yfQVu7g9VPEEGjYmB4RVOY/ta04uecRhsMwT7V3" crossorigin="anonymous"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" crossorigin="anonymous"></script>
 <script defer src="firebase-init.js"></script>
 <script defer src="app-part1.js"></script>
 <script defer src="app-part2.js"></script>

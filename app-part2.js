@@ -299,9 +299,9 @@ function renderDashboard(){
 
 /* ---- Operations workspace helpers ---- */
 function filterDefaults(sectionId){
-  if(sectionId==='containers') return {blNumber:''};
-  if(sectionId==='trucks') return {truckNo:''};
-  if(sectionId==='rebacking') return {product:''};
+  if(sectionId==='containers') return {blNumber:'',containerNo:'',month:''};
+  if(sectionId==='trucks') return {truckNo:'',product:'',month:''};
+  if(sectionId==='rebacking') return {product:'',month:''};
   return {query:''};
 }
 function getSectionFilters(sectionId){
@@ -327,17 +327,26 @@ function selectLabel(section, key, value){
   return option ? t(option.label) : (value||'');
 }
 function recordMatchesSectionFilters(sectionId, record){
+  if(!record || typeof record!=='object') return false;
   const filters = getSectionFilters(sectionId);
   if(sectionId==='containers'){
     if(filters.blNumber && !normalizedText(record.blNumber).includes(normalizedText(filters.blNumber))) return false;
+    if(filters.containerNo){
+      const containerText = asArray(record.containerDetails).map(item=>item && item.containerNo).filter(Boolean).join(' ');
+      if(!normalizedText(containerText).includes(normalizedText(filters.containerNo))) return false;
+    }
+    if(filters.month && recordMonthKey(record)!==filters.month) return false;
     return true;
   }
   if(sectionId==='trucks'){
     if(filters.truckNo && !normalizedText(record.truckNo).includes(normalizedText(filters.truckNo))) return false;
+    if(filters.product && !productSearchText(record).includes(normalizedText(filters.product))) return false;
+    if(filters.month && recordMonthKey(record)!==filters.month) return false;
     return true;
   }
   if(sectionId==='rebacking'){
     if(filters.product && !productSearchText(record).includes(normalizedText(filters.product))) return false;
+    if(filters.month && recordMonthKey(record)!==filters.month) return false;
     return true;
   }
   if(filters.query && !normalizedText(JSON.stringify(record)).includes(normalizedText(filters.query))) return false;
@@ -430,7 +439,12 @@ function renderDetailField(section, field, value){
   if(value == null || value === '' || (Array.isArray(value) && value.length===0)) return '';
   const label = t(field.label);
   if(field.type==='group'){
-    const items = asArray(value).map((item, i)=>`<div class="detail-subcard"><div class="detail-subtitle">${LANG==='ar'?'البند':'Item'} ${i+1}</div>${field.fields.map(sf=>detailValue(t(sf.label), item[sf.key])).join('')}</div>`).join('');
+    const items = asArray(value).map((item, i)=>{
+      const release = section.id==='containers' && field.key==='containerDetails'
+        ? detailValue(LANG==='ar'?'حالة Release':'Release status', item.released===true?(LANG==='ar'?'تم الإصدار':'Released'):(LANG==='ar'?'غير مُصدر':'Not released'))
+        : '';
+      return `<div class="detail-subcard"><div class="detail-subtitle">${LANG==='ar'?'البند':'Item'} ${i+1}</div>${field.fields.map(sf=>detailValue(t(sf.label), item[sf.key])).join('')}${release}</div>`;
+    }).join('');
     return items ? `<section class="detail-section"><h3>${esc(label)}</h3><div class="detail-subgrid">${items}</div></section>` : '';
   }
   if(field.type==='multiDate'){
@@ -448,9 +462,11 @@ function renderRecordDetail(sectionId, record){
   if(!section || !record) return `<div class="empty-state">${LANG==='ar'?'تعذر العثور على السجل':'Record not found'}</div>`;
   const identity = sectionId==='containers' ? record.blNumber : sectionId==='trucks' ? record.truckNo : (record.product || record.blNumber);
   const fields = section.fields.map(field=>renderDetailField(section, field, record[field.key])).join('');
-  return `<div class="detail-workspace"><div class="detail-header"><div><div class="form-workspace-kicker">${esc(t(section.name))}</div><h1>${esc(identity||t(section.name))}</h1><p>${LANG==='ar'?'عرض كامل لتفاصيل العملية وسجلها التشغيلي':'Complete operational record details'}</p></div><button class="btn" data-action="back-to-list" data-section="${sectionId}">${LANG==='ar'?'العودة إلى السجل':'Back to register'}</button></div><div class="detail-summary">${detailValue(LANG==='ar'?'التاريخ':'Date',record.date)}${detailValue(LANG==='ar'?'آخر تحديث':'Last updated',record._updated||record._created)}${detailValue(LANG==='ar'?'أنشأ السجل':'Created by',record.createdByName||'—')}${detailValue(LANG==='ar'?'آخر تعديل بواسطة':'Last edited by',record.lastEditedByName||record.createdByName||'—')}<div class="detail-item"><span class="detail-label">${LANG==='ar'?'حالة العملية':'Work status'}</span>${renderWorkStatusControl(sectionId, record)}</div></div>${fields}<div class="detail-footer"><button class="btn btn-quiet" data-action="edit-record" data-section="${sectionId}" data-id="${record.id}">${LANG==='ar'?'تعديل العملية':'Edit record'}</button><button class="btn btn-primary" data-action="share-record-pdf" data-section="${sectionId}" data-id="${record.id}">PDF</button></div></div>`;
+  return `<div class="detail-workspace"><div class="detail-header"><div><div class="form-workspace-kicker">${esc(t(section.name))}</div><h1>${esc(identity||t(section.name))}</h1><p>${LANG==='ar'?'عرض كامل لتفاصيل العملية وسجلها التشغيلي':'Complete operational record details'}</p></div><button class="btn" data-action="back-to-list" data-section="${sectionId}">${LANG==='ar'?'العودة إلى السجل':'Back to register'}</button></div><div class="detail-summary">${detailValue(LANG==='ar'?'التاريخ':'Date',record.date)}${detailValue(LANG==='ar'?'آخر تحديث':'Last updated',record._updated||record._created)}${detailValue(LANG==='ar'?'أنشأ السجل':'Created by',record.createdByName||'—')}${detailValue(LANG==='ar'?'آخر تعديل بواسطة':'Last edited by',record.lastEditedByName||record.createdByName||'—')}<div class="detail-item"><span class="detail-label">${LANG==='ar'?'حالة العملية':'Work status'}</span>${renderWorkStatusControl(sectionId, record)}</div></div>${fields}<div class="detail-footer">${canEditRecords()?`<button class="btn btn-quiet" data-action="edit-record" data-section="${sectionId}" data-id="${record.id}">${LANG==='ar'?'تعديل العملية':'Edit record'}</button>`:''}<button class="btn btn-primary" data-action="share-record-pdf" data-section="${sectionId}" data-id="${record.id}">PDF</button></div></div>`;
 }
 function renderRecordTable(section, records){
+  if(!section || !Array.isArray(section.fields)) return `<div class="empty-state">${LANG==='ar'?'تعذر تحميل بنية السجل':'Record schema is unavailable'}</div>`;
+  records = Array.isArray(records) ? records.filter(record=>record && typeof record==='object') : [];
   const isShipment = section.id==='containers';
   const isTruck = section.id==='trucks';
   const isRebacking = section.id==='rebacking';
@@ -482,9 +498,10 @@ function renderRecordTable(section, records){
 function filterField(label, control){ return `<div class="filter-field"><label>${label}</label>${control}</div>`; }
 function renderSectionFilters(section){
   const filters = getSectionFilters(section.id);
-  if(section.id==='containers') return `<div class="filter-grid">${filterField(LANG==='ar'?'رقم البوليصة':'BL number',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث برقم البوليصة':'Search BL number'}" value="${esc(filters.blNumber)}" data-section-filter="${section.id}" data-filter-key="blNumber">`)}</div>`;
-  if(section.id==='trucks') return `<div class="filter-grid">${filterField(LANG==='ar'?'رقم الشاحنة':'Truck number',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث برقم الشاحنة':'Search truck number'}" value="${esc(filters.truckNo)}" data-section-filter="${section.id}" data-filter-key="truckNo">`)}</div>`;
-  if(section.id==='rebacking') return `<div class="filter-grid">${filterField(LANG==='ar'?'المنتج':'Product',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث بالمنتج':'Search product'}" value="${esc(filters.product)}" data-section-filter="${section.id}" data-filter-key="product">`)}</div>`;
+  const monthField = filterField(LANG==='ar'?'الشهر':'Month',`<input type="month" value="${esc(filters.month)}" data-section-filter="${section.id}" data-filter-key="month">`);
+  if(section.id==='containers') return `<div class="filter-grid">${filterField(LANG==='ar'?'رقم البوليصة':'BL number',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث برقم البوليصة':'Search BL number'}" value="${esc(filters.blNumber)}" data-section-filter="${section.id}" data-filter-key="blNumber">`)}${filterField(LANG==='ar'?'رقم الحاوية':'Container number',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث برقم الحاوية':'Search container number'}" value="${esc(filters.containerNo)}" data-section-filter="${section.id}" data-filter-key="containerNo">`)}${monthField}</div>`;
+  if(section.id==='trucks') return `<div class="filter-grid">${filterField(LANG==='ar'?'رقم الشاحنة':'Truck number',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث برقم الشاحنة':'Search truck number'}" value="${esc(filters.truckNo)}" data-section-filter="${section.id}" data-filter-key="truckNo">`)}${filterField(LANG==='ar'?'المنتج':'Product',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث بالمنتج':'Search product'}" value="${esc(filters.product)}" data-section-filter="${section.id}" data-filter-key="product">`)}${monthField}</div>`;
+  if(section.id==='rebacking') return `<div class="filter-grid">${filterField(LANG==='ar'?'المنتج':'Product',`<input type="text" autocomplete="off" placeholder="${LANG==='ar'?'ابحث بالمنتج':'Search product'}" value="${esc(filters.product)}" data-section-filter="${section.id}" data-filter-key="product">`)}${monthField}</div>`;
   return `<div class="filter-grid">${filterField(LANG==='ar'?'بحث داخل السجلات':'Search records',`<input type="text" autocomplete="off" placeholder="${esc(t(STR.search))}" value="${esc(filters.query)}" data-section-filter="${section.id}" data-filter-key="query">`)}</div>`;
 }
 function renderList(sectionId){
@@ -538,7 +555,7 @@ function renderField(f, record){
     return `<div class="field${full}${fieldStateClass}">${label}<input type="text" inputmode="decimal" data-field="${f.key}" value="${esc(val!=null?val:'')}"></div>`;
   }
   if(f.type==='date'){
-    return `<div class="field${full}${fieldStateClass}">${label}<input type="date" data-field="${f.key}" value="${esc(normalizeDateStr(val)||'')}"></div>`;
+    return `<div class="field${full}${fieldStateClass}">${label}<input type="text" inputmode="text" autocomplete="off" placeholder="YYYY-MM-DD" data-field="${f.key}" value="${esc(val||'')}"></div>`;
   }
   if(f.type==='textarea'){
     return `<div class="field${full}">${label}<textarea data-field="${f.key}">${esc(val||'')}</textarea></div>`;
@@ -589,15 +606,19 @@ function renderField(f, record){
         }
         if(sf.type==='textarea') return `<div class="field" style="grid-column:1/-1">${subLabel}<textarea data-field="${f.key}.${idx}.${sf.key}">${esc(sval||'')}</textarea></div>`;
         if(sf.type==='unit') return `<div class="field">${subLabel}<input type="text" list="unitOptionsList" data-field="${f.key}.${idx}.${sf.key}" value="${esc(sval||'')}"></div>`;
-        const inputType = sf.type==='date' ? 'date' : 'text';
+        const inputType = 'text';
         const extraAttrs = sf.type==='number' ? ' inputmode="decimal"' : '';
         const dateAttrs = sf.type==='date' ? ' inputmode="text" autocomplete="off" placeholder="YYYY-MM-DD"' : '';
         return `<div class="field">${subLabel}<input type="${inputType}"${extraAttrs}${dateAttrs} data-field="${f.key}.${idx}.${sf.key}" value="${esc(sval!=null?sval:'')}"></div>`;
       }).join('');
       const imageHtml = imageSubFields.map(sf=> renderImageField(`${f.key}.${idx}.${sf.key}`, item[sf.key], `<label>${esc(t(sf.label))}</label>`)).join('');
+      const releaseHtml = state.viewSectionId==='containers' && f.key==='containerDetails'
+        ? `<div class="container-release-row"><span class="status-badge ${item.released===true?'good':'warn'}">${item.released===true?(LANG==='ar'?'تم الإصدار':'Released'):(LANG==='ar'?'غير مُصدر':'Not released')}</span><button type="button" class="btn ${item.released===true?'btn-success':'btn-outline'} btn-sm" data-action="toggle-container-release" data-group="${esc(f.key)}" data-index="${idx}" data-next="${item.released===true?'unreleased':'released'}">${item.released===true?(LANG==='ar'?'إلغاء Release':'Undo Release'):(LANG==='ar'?'Release':'Release')}</button></div>`
+        : '';
       return `<div class="group-item"><span class="chip">#${idx+1}</span>
         <div class="grid-mini" style="margin-top:8px;">${subHtml}</div>
         ${imageHtml}
+        ${releaseHtml}
         <div class="rm-row"><button class="btn btn-danger btn-sm" data-action="remove-group-item" data-group="${f.key}" data-index="${idx}">🗑️ ${esc(t(STR.delete))}</button></div>
       </div>`;
     }).join('');

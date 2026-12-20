@@ -6,7 +6,7 @@ function renderAdminPanel(){
   const rows = users.map(u=>{
     const roleOptions=ROLE_OPTIONS.filter(r=>r.v!=='Main Admin').map(r=>`<option value="${esc(r.v)}" ${String(u.role||'')===r.v?'selected':''}>${esc(t(r.l))}</option>`).join('');
     const roleControl=isAdmin()&&!u.isAdmin&& !String(u.role||'').trim() ? `<select data-action="change-user-role" data-id="${u.id}"><option value="">${LANG==='ar'?'اختر الوظيفة':'Select role'}</option>${roleOptions}</select>` : (u.role ? `<span class="role-locked">${esc(u.role)} 🔒</span>` : '');
-    return `<div class="record-card"><div class="top"><div><div class="main">${esc(u.name)} ${u.isAdmin?'👑':''}</div><div class="meta">${esc(u.role||'')} ${u.biometricCredId?'· 🔒':''} ${u.isAdmin?'· '+esc(t(STR.roleAdmin)):''}</div></div><div class="actions">${hasRoleAtLeast('Engineer')&&!u.isAdmin?`<button class="btn btn-outline btn-sm" data-action="send-followup" data-id="${u.id}">${LANG==='ar'?'متابعة':'Follow up'}</button>`:''}${hasRoleAtLeast('Engineer')&&!u.isAdmin?`${roleControl}${isAdmin()?`<button class="btn btn-success btn-sm" data-action="toggle-user-admin" data-id="${u.id}">${esc(t(STR.makeAdmin))}</button>`:''}<button class="btn btn-danger btn-sm" data-action="revoke-user" data-id="${u.id}">${esc(t(STR.revokeUser))}</button>`:''}</div></div></div>`;
+    return `<div class="record-card"><div class="top"><div><div class="main">${esc(u.name)} ${u.isAdmin?'👑':''}</div><div class="meta">${esc(u.role||'')} ${u.biometricCredId?'· 🔒':''} ${u.isAdmin?'· '+esc(t(STR.roleAdmin)):''}</div></div><div class="actions">${hasRoleAtLeast('Engineer')&&!u.isAdmin?`<button class="btn btn-outline btn-sm" data-action="send-followup" data-id="${u.id}">${LANG==='ar'?'متابعة':'Follow up'}</button>`:''}${hasRoleAtLeast('Engineer')&&!u.isAdmin?`${roleControl}<button class="btn btn-danger btn-sm" data-action="revoke-user" data-id="${u.id}">${esc(t(STR.revokeUser))}</button>`:''}</div></div></div>`;
   }).join('');
   return `
   <div class="card">
@@ -685,6 +685,7 @@ function renderAuthGate(){
   else if(s==='register') inner = renderRegisterScreen();
   else if(s==='adminSetup') inner = renderAdminSetupScreen();
   else if(s==='adminLogin') inner = renderAdminLoginScreen();
+  else if(s==='firebaseAdminLogin') inner = renderFirebaseAdminLoginScreen();
   else if(s==='findAccount') inner = renderFindAccountScreen();
   else if(s==='lock') inner = renderLockScreen();
   return `
@@ -790,6 +791,17 @@ function renderAdminLoginScreen(){
   <div class="field" style="margin-bottom:10px;"><label>${esc(t(STR.adminPasswordLabel))}</label><input type="password" id="adminLoginPass" value="${esc(state.formTemp.adminLoginPass||'')}"></div>
   <button class="btn btn-primary btn-block" data-action="auth-submit-adminlogin">${esc(t(STR.unlockBtn))}</button>
   <div style="text-align:center;margin-top:14px;"><button class="link-btn" data-action="auth-goto" data-screen="welcome">${esc(t(STR.cancel))}</button></div>`;
+}
+
+function renderFirebaseAdminLoginScreen(){
+  return `
+  <h2 class="auth-title">🛡️ ${LANG==='ar'?'دخول المسؤول عبر Firebase':'Main Admin — Firebase sign-in'}</h2>
+  <div class="auth-sub">${LANG==='ar'?'استخدم البريد وكلمة المرور المسجلين في Firebase Authentication':'Use the email and password registered in Firebase Authentication'}</div>
+  <div class="field" style="margin-bottom:10px;"><label>${LANG==='ar'?'البريد الإلكتروني':'Email address'}</label><input type="email" id="firebaseAdminEmail" autocomplete="username" value="${esc(state.formTemp.firebaseAdminEmail||'')}"></div>
+  <div class="field" style="margin-bottom:10px;"><label>${LANG==='ar'?'كلمة المرور':'Password'}</label><input type="password" id="firebaseAdminPassword" autocomplete="current-password"></div>
+  <button class="btn btn-primary btn-block" data-action="auth-submit-firebase-admin">${LANG==='ar'?'دخول آمن':'Secure sign-in'}</button>
+  ${isAdminSetup()?`<div style="text-align:center;margin-top:12px;"><button class="link-btn" data-action="auth-goto" data-screen="adminLogin">${LANG==='ar'?'استخدام الدخول القديم مؤقتًا':'Use legacy sign-in temporarily'}</button></div>`:''}
+  <div style="text-align:center;margin-top:12px;"><button class="link-btn" data-action="auth-goto" data-screen="welcome">${esc(t(STR.cancel))}</button></div>`;
 }
 
 function renderLockScreen(){

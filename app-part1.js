@@ -594,7 +594,6 @@ const BUILTIN_SECTIONS = [
       {key:'containerDetails', type:'group', label:{ar:'تفاصيل الحاويات', en:'Container Details'},
         fields:[
           {key:'containerNo', type:'text', label:{ar:'رقم الحاوية', en:'Container No.'}},
-          {key:'containerDate', type:'date', label:{ar:'تاريخ الحاوية', en:'Container Date'}},
           {key:'productionDate', type:'date', label:{ar:'تاريخ الإنتاج', en:'Production Date'}},
           {key:'expiryDate', type:'date', label:{ar:'تاريخ الانتهاء', en:'Expiry Date'}},
           {key:'condition', type:'select', label:{ar:'حالة الحاوية', en:'Condition'}, options:[SEL('good','سليمة','Good'),SEL('bad','غير سليمة','Bad')]},
@@ -945,6 +944,9 @@ function updateAggregates(sectionId, record){
     record.totalLoss = details.reduce((sum, item) => sum + (parseFloat(item.loss) || 0), 0);
     record.totalReback = details.reduce((sum, item) => sum + (parseFloat(item.reback) || 0), 0);
     record.containerCount = details.length;
+    if(details.length){
+      record.readyForDispatch = details.every(item=>item && item.released===true) ? 'yes' : 'pending';
+    }
   }
 }
 
@@ -967,10 +969,12 @@ function roleOf(user=getCurrentUser()){
   if(raw.includes('manager') || raw.includes('مدير')) return 'Manager';
   if(raw.includes('supervisor') || raw.includes('مشرف')) return 'Supervisor';
   if(raw.includes('engineer') || raw.includes('مهندس')) return 'Engineer';
-  if(raw.includes('officer') || raw.includes('مسؤول')) return 'Officer';
+  // Officer was removed from the approved job titles. Legacy Officer records
+  // remain readable but are treated as Inspector rather than receiving a
+  // separate privilege tier.
   return 'Inspector';
 }
-function hasRoleAtLeast(role){ const rank={Inspector:1,Officer:2,Engineer:3,Supervisor:4,Manager:5,'Main Admin':6}; return (rank[roleOf()]||0)>=(rank[role]||99); }
+function hasRoleAtLeast(role){ const rank={Inspector:1,Engineer:2,Supervisor:3,Manager:4,'Main Admin':5}; return (rank[roleOf()]||0)>=(rank[role]||99); }
 function canUseSection(){ return !!getCurrentUser(); }
 function canOpenDashboard(){ return hasRoleAtLeast('Supervisor'); }
 function canOpenMonthly(){ return hasRoleAtLeast('Engineer'); }

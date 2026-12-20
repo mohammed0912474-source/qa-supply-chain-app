@@ -161,7 +161,7 @@ document.addEventListener('click', e=>{
     if(screen==='welcome') state.formTemp = {};
     state.auth = {screen}; render(); return;
   }
-  if(action==='auth-goto-admin'){ if(!isAdminSetup()){ Store.set('qa_currentUserId','__admin__'); sessionStorage.setItem('qa_unlocked','1'); state.auth=null; state.view='home'; render(); } else { state.auth = {screen:'adminLogin'}; render(); } return; }
+  if(action==='auth-goto-admin'){ state.auth = {screen:'firebaseAdminLogin'}; render(); return; }
   if(action==='auth-pick-user'){ const picked=getUsers().find(u=>u.id===el.getAttribute('data-id')); if(picked && picked.isAdmin){ Store.set('qa_currentUserId',picked.id); sessionStorage.setItem('qa_unlocked','1'); state.auth=null; state.view='home'; render(); } else { state.auth = {screen:'lock', targetUserId: el.getAttribute('data-id')}; render(); } return; }
   if(action==='auth-find-account'){
     const name = (document.getElementById('findAccountName').value||'').trim();
@@ -333,6 +333,30 @@ document.addEventListener('click', e=>{
     return;
   }
 
+  if(action==='auth-submit-firebase-admin'){
+    (async ()=>{
+      const email=(document.getElementById('firebaseAdminEmail')?.value||'').trim();
+      const password=document.getElementById('firebaseAdminPassword')?.value||'';
+      state.formTemp.firebaseAdminEmail=email;
+      if(!email || !password){ showToast(LANG==='ar'?'أدخل البريد وكلمة المرور':'Enter email and password'); return; }
+      try{
+        const credential=await firebaseAuth.signInWithEmailAndPassword(email,password);
+        const authUser=credential.user;
+        await saveMetaRemote({adminProfile:Object.assign({},META_CACHE.adminProfile,{name:'Masry',email:authUser.email||email,profileCompleted:true,firebaseUid:authUser.uid})});
+        Store.set('qa_currentUserId','__admin__');
+        sessionStorage.setItem('qa_unlocked','1');
+        subscribePrivateChat();
+        pushAccessLog({name:'Masry',role:'Main Admin',firebaseUid:authUser.uid,time:new Date().toISOString(),type:'firebase-admin-login'});
+        state.auth=null; state.view='home'; state.formTemp={}; render();
+      }catch(err){
+        console.warn('Firebase admin sign-in failed',err);
+        const msg=err && err.code==='auth/invalid-credential' ? (LANG==='ar'?'البريد أو كلمة المرور غير صحيحة':'Incorrect email or password') : (LANG==='ar'?'تعذر تسجيل الدخول عبر Firebase':'Firebase sign-in failed');
+        showToast(msg);
+      }
+    })();
+    return;
+  }
+
   if(action==='auth-unlock-password'){
     (async ()=>{
       const targetId = state.auth.targetUserId;
@@ -378,6 +402,7 @@ document.addEventListener('click', e=>{
     Store.set('qa_currentUserId', null);
     subscribePrivateChat();
     sessionStorage.removeItem('qa_unlocked');
+    if(typeof firebaseAuth!=='undefined' && firebaseAuth.currentUser) firebaseAuth.signOut().catch(()=>{});
     state.auth = {screen:'welcome'};
     state.formTemp = {};
     render();
@@ -385,12 +410,7 @@ document.addEventListener('click', e=>{
   }
 
   if(action==='toggle-user-admin'){
-    if(!isAdmin()) return;
-    const id = el.getAttribute('data-id');
-    const u = getUsers().find(x=>x.id===id);
-    if(!u) return;
-    const updated = Object.assign({}, u, {isAdmin: !u.isAdmin});
-    saveUserRemote(updated);
+    showToast(LANG==='ar'?'يوجد Main Admin واحد فقط وهو Masry':'There is only one Main Admin: Masry');
     return;
   }
   if(action==='send-followup-record'){
@@ -572,12 +592,24 @@ document.addEventListener('click', e=>{
     const section = getSection(state.viewSectionId);
     const field = section.fields.find(f=>f.key===key);
     const item = {}; field.fields.forEach(sf=> item[sf.key] = sf.type==='image' ? [] : '');
+    if(state.viewSectionId==='containers' && key==='containerDetails') item.released = false;
     if(!state.currentRecord[key]) state.currentRecord[key]=[];
     state.currentRecord[key].push(item); saveCurrentDraft(state.viewSectionId); render();
   }
   else if(action==='remove-group-item'){
     const key = el.getAttribute('data-group'); const idx = parseInt(el.getAttribute('data-index'),10);
     state.currentRecord[key].splice(idx,1); saveCurrentDraft(state.viewSectionId); render();
+  }
+  else if(action==='toggle-container-release'){
+    if(state.viewSectionId!=='containers' || !state.currentRecord) return;
+    const key = el.getAttribute('data-group'); const idx = parseInt(el.getAttribute('data-index'),10);
+    const rows = asArray(state.currentRecord[key]); const item = rows[idx];
+    if(!item) return;
+    item.released = el.getAttribute('data-next')==='released';
+    updateAggregates('containers', state.currentRecord);
+    saveCurrentDraft(state.viewSectionId);
+    render();
+    showToast(item.released ? (LANG==='ar'?'تم إصدار الحاوية':'Container released') : (LANG==='ar'?'تم إلغاء إصدار الحاوية':'Container release undone'));
   }
   else if(action==='add-multidate'){
     const key = el.getAttribute('data-group');
