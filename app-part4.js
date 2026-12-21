@@ -243,9 +243,19 @@ document.addEventListener('click', e=>{
     const targetId = state.auth.targetUserId;
     const u = getUsers().find(x=>x.id===targetId);
     if(!u) return;
-    qaCol('passwordResetRequests/items').doc(uid()).set({userId:u.id, name:u.name, time:new Date().toISOString()})
-      .then(()=> showToast(t(STR.resetRequestSent)))
-      .catch(err=> console.warn('reset request error', err));
+    const email=String(u.email||'').trim();
+    if(email && firebaseAuth){
+      firebaseAuth.sendPasswordResetEmail(email)
+        .then(()=>showToast(LANG==='ar'?'تم إرسال رابط إعادة تعيين كلمة المرور إلى البريد الإلكتروني':'A password reset link was sent to the email'))
+        .catch(err=>{
+          console.warn('Firebase password reset failed; creating internal request',err);
+          qaCol('passwordResetRequests/items').doc(uid()).set({userId:u.id,name:u.name,email,time:new Date().toISOString()})
+            .then(()=>showToast(t(STR.resetRequestSent))).catch(resetErr=>console.warn('reset request error',resetErr));
+        });
+    }else{
+      qaCol('passwordResetRequests/items').doc(uid()).set({userId:u.id,name:u.name,email,time:new Date().toISOString()})
+        .then(()=>showToast(t(STR.resetRequestSent))).catch(err=>console.warn('reset request error',err));
+    }
     return;
   }
 
@@ -281,9 +291,21 @@ document.addEventListener('click', e=>{
       if(!name || !phone || !email){ showToast(LANG==='ar'?'أكمل الاسم والهاتف والبريد الإلكتروني':'Complete name, phone and email'); return; }
       if(pass.length<4){ showToast(t(STR.passwordTooShort)); return; }
       if(pass!==pass2){ showToast(t(STR.passwordMismatch)); return; }
+      let firebaseUid = null;
+      try{
+        const credential = await firebaseAuth.createUserWithEmailAndPassword(email, pass);
+        firebaseUid = credential.user && credential.user.uid || null;
+      }catch(authErr){
+        if(authErr && authErr.code==='auth/email-already-in-use'){
+          showToast(LANG==='ar'?'هذا البريد مسجل في Firebase. استخدم دخول Firebase أو بريدًا آخر.':'This email already exists in Firebase. Use Firebase sign-in or another email.');
+          return;
+        }
+        console.warn('Firebase registration failed; keeping legacy registration available', authErr);
+      }
       const passwordHash = await sha256Hex(pass);
       const user = { 
         id:uid(), name, role, phone, email, passwordHash, 
+        firebaseUid, authMigrated:!!firebaseUid, authMigratedAt:firebaseUid?new Date().toISOString():null,
         biometricCredId: state.regTempBiometric||null, 
         profilePic: state.regTempPic || null,
         createdAt:new Date().toISOString(), profileCompleted:!!(name&&role&&phone&&email) 
@@ -350,6 +372,38 @@ document.addEventListener('click', e=>{
         state.auth=null; state.view='home'; state.formTemp={}; render();
       }catch(err){
         console.warn('Firebase admin sign-in failed',err);
+        const msg=err && err.code==='auth/invalid-credential' ? (LANG==='ar'?'البريد أو كلمة المرور غير صحيحة':'Incorrect email or password') : (LANG==='ar'?'تعذر تسجيل الدخول عبر Firebase':'Firebase sign-in failed');
+        showToast(msg);
+      }
+    })();
+    return;
+  }
+
+  if(action==='auth-submit-firebase-user'){
+    (async ()=>{
+      const email=(document.getElementById('firebaseUserEmail')?.value||'').trim();
+      const password=document.getElementById('firebaseUserPassword')?.value||'';
+      state.formTemp.firebaseUserEmail=email;
+      if(!email || !password){ showToast(LANG==='ar'?'أدخل البريد وكلمة المرور':'Enter email and password'); return; }
+      try{
+        const credential=await firebaseAuth.signInWithEmailAndPassword(email,password);
+        const authUser=credential.user;
+        const oldUser=getUsers().find(u=>String(u.email||'').trim().toLowerCase()===String(authUser.email||email).trim().toLowerCase());
+        if(!oldUser){
+          await firebaseAuth.signOut();
+          showToast(LANG==='ar'?'لا يوجد حساب داخلي بهذا البريد. يجب أن يضيفه Main Admin أولًا.':'No legacy account matches this email. Main Admin must add it first.');
+          return;
+        }
+        const migrated=Object.assign({},oldUser,{firebaseUid:authUser.uid,authMigrated:true,authMigratedAt:new Date().toISOString()});
+        await saveUserRemote(migrated);
+        Store.set('qa_currentUserId',oldUser.id);
+        markUserKnownOnThisDevice(oldUser.id);
+        subscribePrivateChat();
+        pushAccessLog({name:oldUser.name,role:oldUser.role||'Inspector',firebaseUid:authUser.uid,time:new Date().toISOString(),type:'firebase-user-migration'});
+        sessionStorage.setItem('qa_unlocked','1');
+        state.auth=null; state.view='home'; state.formTemp={}; render();
+      }catch(err){
+        console.warn('Firebase user sign-in failed',err);
         const msg=err && err.code==='auth/invalid-credential' ? (LANG==='ar'?'البريد أو كلمة المرور غير صحيحة':'Incorrect email or password') : (LANG==='ar'?'تعذر تسجيل الدخول عبر Firebase':'Firebase sign-in failed');
         showToast(msg);
       }

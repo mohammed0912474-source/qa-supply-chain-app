@@ -686,6 +686,7 @@ function renderAuthGate(){
   else if(s==='adminSetup') inner = renderAdminSetupScreen();
   else if(s==='adminLogin') inner = renderAdminLoginScreen();
   else if(s==='firebaseAdminLogin') inner = renderFirebaseAdminLoginScreen();
+  else if(s==='firebaseUserLogin') inner = renderFirebaseUserLoginScreen();
   else if(s==='findAccount') inner = renderFindAccountScreen();
   else if(s==='lock') inner = renderLockScreen();
   return `
@@ -725,6 +726,7 @@ function renderWelcomeScreen(){
   ${users.length? `<div class="hint" style="margin-bottom:8px;">${esc(t(STR.whoAreYou))}</div>${chips}`:''}
   <div class="auth-divider">${LANG==='ar'?'أو':'or'}</div>
   <button class="btn btn-outline btn-block" style="margin-bottom:8px;" data-action="auth-goto" data-screen="findAccount">${esc(t(STR.existingUserNewDevice))}</button>
+  <button class="btn btn-outline btn-block" style="margin-bottom:8px;" data-action="auth-goto" data-screen="firebaseUserLogin">${LANG==='ar'?'دخول المستخدم عبر Firebase':'User sign-in with Firebase'}</button>
   <button class="btn btn-primary btn-block" data-action="auth-goto" data-screen="accessCode">${esc(t(STR.newUserBtn))}</button>
   <div style="text-align:center;margin-top:16px;">
     <button class="link-btn" data-action="auth-goto-admin">${esc(t(STR.adminEntry))}</button>
@@ -738,6 +740,16 @@ function renderFindAccountScreen(){
   <div class="field"><label>${esc(t(STR.name))}</label><input type="text" id="findAccountName" autocomplete="off" value="${esc(state.formTemp.findAccountName||'')}"></div>
   <button class="btn btn-primary btn-block" style="margin-top:14px;" data-action="auth-find-account">${esc(t(STR.continue))}</button>
   <div style="text-align:center;margin-top:14px;"><button class="link-btn" data-action="auth-goto" data-screen="welcome">${esc(t(STR.cancel))}</button></div>`;
+}
+
+function renderFirebaseUserLoginScreen(){
+  return `
+  <h2 class="auth-title">🔐 ${LANG==='ar'?'دخول المستخدم عبر Firebase':'User — Firebase sign-in'}</h2>
+  <div class="auth-sub">${LANG==='ar'?'استخدم البريد وكلمة المرور التي تم إنشاؤها في Firebase':'Use the email and password created in Firebase'}</div>
+  <div class="field" style="margin-bottom:10px;"><label>${LANG==='ar'?'البريد الإلكتروني':'Email address'}</label><input type="email" id="firebaseUserEmail" autocomplete="username" value="${esc(state.formTemp.firebaseUserEmail||'')}"></div>
+  <div class="field" style="margin-bottom:10px;"><label>${LANG==='ar'?'كلمة المرور':'Password'}</label><input type="password" id="firebaseUserPassword" autocomplete="current-password"></div>
+  <button class="btn btn-primary btn-block" data-action="auth-submit-firebase-user">${LANG==='ar'?'دخول وترحيل الحساب':'Sign in and migrate account'}</button>
+  <div style="text-align:center;margin-top:12px;"><button class="link-btn" data-action="auth-goto" data-screen="welcome">${esc(t(STR.cancel))}</button></div>`;
 }
 
 function renderAccessCodeScreen(){
