@@ -12,9 +12,9 @@ document.addEventListener('change', e=>{
     scheduleDraftSave(state.viewSectionId);
   }
   if(el.getAttribute('data-action')==='change-user-role'){
-    if(!isAdmin()) { showToast(LANG==='ar'?'تحديد الوظيفة متاح لـ Main Admin فقط':'Only Main Admin can assign a role'); return; }
+    if(!hasRoleAtLeast('Manager')) { showToast(LANG==='ar'?'تحديد الوظيفة متاح للمدير فأعلى':'Only Manager and above can assign roles'); return; }
     const id=el.getAttribute('data-id'); const u=getUsers().find(x=>x.id===id); if(!u || u.isAdmin || String(u.role||'').trim()) return;
-    if(!ROLE_OPTIONS.some(r=>r.v===el.value && r.v!=='Main Admin')) return;
+    if(!ROLE_OPTIONS.some(r=>r.v===el.value && r.v!=='Main Admin' && (isAdmin() || r.v!=='Manager'))) return;
     saveUserRemote(Object.assign({},u,{role:el.value})).then(()=>showToast(t(STR.savedOk))).catch(()=>showToast(LANG==='ar'?'تعذر حفظ الدور':'Could not save role'));
     return;
   }
@@ -143,7 +143,9 @@ document.addEventListener('click', e=>{
     const user = getCurrentUser();
     qaCol('chatMessages/items').doc(uid()).set({
       userId: user.id,
+      firebaseUid: user.firebaseUid || firebaseAuthUser?.uid || null,
       userName: user.name,
+      userRole: roleOf(user),
       text: text,
       time: new Date().toISOString()
     }).then(() => {
@@ -260,10 +262,8 @@ document.addEventListener('click', e=>{
   }
 
   if(action==='auth-submit-accesscode'){
-    const val = (document.getElementById('accessCodeInput').value||'').trim();
-    if(val !== getMasterCode()){ showToast(t(STR.accessCodeWrong)); return; }
-    state.regTempBiometric = null;
-    state.auth = {screen:'register'};
+    showToast(LANG==='ar'?'إنشاء الحسابات متاح للإدارة فقط':'Account creation is restricted to management');
+    state.auth = {screen:'welcome'};
     render();
     return;
   }
@@ -282,6 +282,11 @@ document.addEventListener('click', e=>{
 
   if(action==='auth-submit-register'){
     (async ()=>{
+      showToast(LANG==='ar'?'إنشاء الحسابات متاح للإدارة فقط':'Account creation is restricted to management');
+      state.auth = {screen:'welcome'};
+      render();
+      return;
+      /* Legacy registration code retained below for rollback compatibility. */
       const name = (document.getElementById('regName').value||'').trim();
       const role = document.getElementById('regRole').value;
       const phone = (document.getElementById('regPhone').value||'').trim();
@@ -472,20 +477,39 @@ document.addEventListener('click', e=>{
     const sectionId=el.getAttribute('data-section'), id=el.getAttribute('data-id'); const rec=getRecords(sectionId).find(r=>r.id===id); if(!rec || !rec.userId) return;
     const target=getUsers().find(u=>u.id===rec.userId); if(!target) return;
     const text=window.prompt(LANG==='ar'?'اكتب متابعة مرتبطة بهذا السجل':'Write a follow-up for this record',''); if(!text || !text.trim()) return;
-    const me=getCurrentUser(); qaCol('privateMessages/items').doc(uid()).set({targetUserId:target.id,targetName:target.name,fromUserId:me.id,fromName:me.name,recordId:id,sectionId,text:text.trim(),time:new Date().toISOString(),seen:false}).then(()=>showToast(LANG==='ar'?'تم إرسال المتابعة المرتبطة بالسجل':'Record follow-up sent')).catch(()=>showToast(LANG==='ar'?'تعذر إرسال المتابعة':'Could not send follow-up'));
+    const me=getCurrentUser(); qaCol('privateMessages/items').doc(uid()).set({targetUserId:target.id,targetFirebaseUid:target.firebaseUid||null,targetName:target.name,fromUserId:me.id,fromName:me.name,fromRole:roleOf(me),firebaseUid:firebaseAuthUser?.uid||me.firebaseUid||null,recordId:id,sectionId,text:text.trim(),time:new Date().toISOString(),seen:false,status:'open'}).then(()=>showToast(LANG==='ar'?'تم إرسال المتابعة المرتبطة بالسجل':'Record follow-up sent')).catch(()=>showToast(LANG==='ar'?'تعذر إرسال المتابعة':'Could not send follow-up'));
     return;
   }
   if(action==='send-followup'){
     if(!hasRoleAtLeast('Engineer')) return;
     const targetId=el.getAttribute('data-id'), target=getUsers().find(u=>u.id===targetId); if(!target) return;
     const text=window.prompt(LANG==='ar'?'اكتب ملاحظة المتابعة للمستخدم':'Write the follow-up note for this user',''); if(!text || !text.trim()) return;
-    const me=getCurrentUser(); qaCol('privateMessages/items').doc(uid()).set({targetUserId:target.id,targetName:target.name,fromUserId:me.id,fromName:me.name,text:text.trim(),time:new Date().toISOString(),seen:false}).then(()=>showToast(LANG==='ar'?'تم إرسال المتابعة الخاصة':'Private follow-up sent')).catch(()=>showToast(LANG==='ar'?'تعذر إرسال المتابعة':'Could not send follow-up'));
+    const me=getCurrentUser(); qaCol('privateMessages/items').doc(uid()).set({targetUserId:target.id,targetFirebaseUid:target.firebaseUid||null,targetName:target.name,fromUserId:me.id,fromName:me.name,fromRole:roleOf(me),firebaseUid:firebaseAuthUser?.uid||me.firebaseUid||null,text:text.trim(),time:new Date().toISOString(),seen:false,status:'open'}).then(()=>showToast(LANG==='ar'?'تم إرسال المتابعة الخاصة':'Private follow-up sent')).catch(()=>showToast(LANG==='ar'?'تعذر إرسال المتابعة':'Could not send follow-up'));
+    return;
+  }
+  if(action==='create-employee-profile'){
+    if(!hasRoleAtLeast('Manager')){ showToast(LANG==='ar'?'إضافة الموظفين متاحة للمدير فأعلى':'Employee provisioning is available to Manager and above'); return; }
+    const code=(document.getElementById('newEmployeeCode')?.value||'').trim();
+    const name=(document.getElementById('newEmployeeName')?.value||'').trim();
+    const email=(document.getElementById('newEmployeeEmail')?.value||'').trim().toLowerCase();
+    const phone=(document.getElementById('newEmployeePhone')?.value||'').trim();
+    const role=(document.getElementById('newEmployeeRole')?.value||'').trim();
+    if(!code || !name || !email || !role){ showToast(LANG==='ar'?'أكمل الكود والاسم والبريد والوظيفة':'Complete code, name, email, and role'); return; }
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){ showToast(LANG==='ar'?'البريد الإلكتروني غير صحيح':'Invalid email'); return; }
+    if(!ROLE_OPTIONS.some(r=>r.v===role && r.v!=='Main Admin')) return;
+    if(getUsers().some(u=>String(u.employeeCode||u.id).toLowerCase()===code.toLowerCase() || String(u.email||'').toLowerCase()===email)){
+      showToast(LANG==='ar'?'الكود أو البريد مستخدم من قبل':'Employee code or email already exists'); return;
+    }
+    const me=getCurrentUser();
+    const employee={id:uid(),employeeCode:code,name,email,phone,role,profileCompleted:false,accountStatus:'pendingAuth',authMigrated:false,createdAt:new Date().toISOString(),createdById:me.id,createdByName:me.name};
+    saveUserRemote(employee).then(()=>{ pushAccessLog({type:'employee-profile-created',name,role,employeeCode:code}); render(); showToast(LANG==='ar'?'تم حفظ ملف الموظف بانتظار تفعيل Firebase':'Employee profile saved and is waiting for Firebase activation'); }).catch(err=>{ console.warn('employee profile create failed',err); showToast(LANG==='ar'?'تعذر حفظ ملف الموظف':'Could not save employee profile'); });
     return;
   }
   if(action==='change-user-role'){
-    if(!isAdmin()) { showToast(LANG==='ar'?'تحديد الوظيفة متاح لـ Main Admin فقط':'Only Main Admin can assign a role'); return; }
+    if(!hasRoleAtLeast('Manager')) { showToast(LANG==='ar'?'تحديد الوظيفة متاح للمدير فأعلى':'Only Manager and above can assign roles'); return; }
     const id=el.getAttribute('data-id'); const u=getUsers().find(x=>x.id===id); if(!u || u.isAdmin || String(u.role||'').trim()) return;
     const role=el.value; if(!ROLE_OPTIONS.some(r=>r.v===role && r.v!=='Main Admin')) return;
+    if(role==='Manager' && !isAdmin()){ showToast(LANG==='ar'?'ترقية المستخدم إلى مدير متاحة لـ Main Admin فقط':'Only Main Admin can assign Manager'); return; }
     saveUserRemote(Object.assign({},u,{role})).then(()=>showToast(t(STR.savedOk))).catch(()=>showToast(LANG==='ar'?'تعذر حفظ الدور':'Could not save role'));
     return;
   }

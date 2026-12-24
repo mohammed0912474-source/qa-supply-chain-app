@@ -4,9 +4,10 @@
 function renderAdminPanel(){
   const users = getUsers();
   const rows = users.map(u=>{
-    const roleOptions=ROLE_OPTIONS.filter(r=>r.v!=='Main Admin').map(r=>`<option value="${esc(r.v)}" ${String(u.role||'')===r.v?'selected':''}>${esc(t(r.l))}</option>`).join('');
-    const roleControl=isAdmin()&&!u.isAdmin&& !String(u.role||'').trim() ? `<select data-action="change-user-role" data-id="${u.id}"><option value="">${LANG==='ar'?'اختر الوظيفة':'Select role'}</option>${roleOptions}</select>` : (u.role ? `<span class="role-locked">${esc(u.role)} 🔒</span>` : '');
-    return `<div class="record-card"><div class="top"><div><div class="main">${esc(u.name)} ${u.isAdmin?'👑':''}</div><div class="meta">${esc(u.role||'')} ${u.biometricCredId?'· 🔒':''} ${u.isAdmin?'· '+esc(t(STR.roleAdmin)):''}</div></div><div class="actions">${hasRoleAtLeast('Engineer')&&!u.isAdmin?`<button class="btn btn-outline btn-sm" data-action="send-followup" data-id="${u.id}">${LANG==='ar'?'متابعة':'Follow up'}</button>`:''}${hasRoleAtLeast('Engineer')&&!u.isAdmin?`${roleControl}<button class="btn btn-danger btn-sm" data-action="revoke-user" data-id="${u.id}">${esc(t(STR.revokeUser))}</button>`:''}</div></div></div>`;
+    const roleOptions=ROLE_OPTIONS.filter(r=>r.v!=='Main Admin' && (isAdmin() || r.v!=='Manager')).map(r=>`<option value="${esc(r.v)}" ${String(u.role||'')===r.v?'selected':''}>${esc(t(r.l))}</option>`).join('');
+    const roleControl=hasRoleAtLeast('Manager')&&!u.isAdmin&& !String(u.role||'').trim() ? `<select data-action="change-user-role" data-id="${u.id}"><option value="">${LANG==='ar'?'اختر الوظيفة':'Select role'}</option>${roleOptions}</select>` : (u.role ? `<span class="role-locked">${esc(u.role)} 🔒</span>` : '');
+    const accountState=u.accountStatus==='pendingAuth' ? (LANG==='ar'?'بانتظار تفعيل Firebase':'Pending Firebase activation') : (u.firebaseUid ? (LANG==='ar'?'Firebase مفعل':'Firebase active') : '');
+    return `<div class="record-card"><div class="top"><div><div class="main">${esc(u.name)} ${u.isAdmin?'👑':''}</div><div class="meta">${esc(u.employeeCode||'')} ${esc(u.role||'')} ${accountState?'· '+esc(accountState):''} ${u.biometricCredId?'· 🔒':''} ${u.isAdmin?'· '+esc(t(STR.roleAdmin)):''}</div></div><div class="actions">${hasRoleAtLeast('Engineer')&&!u.isAdmin?`<button class="btn btn-outline btn-sm" data-action="send-followup" data-id="${u.id}">${LANG==='ar'?'متابعة':'Follow up'}</button>`:''}${hasRoleAtLeast('Engineer')&&!u.isAdmin?`${roleControl}<button class="btn btn-danger btn-sm" data-action="revoke-user" data-id="${u.id}">${esc(t(STR.revokeUser))}</button>`:''}</div></div></div>`;
   }).join('');
   return `
   <div class="card">
@@ -21,6 +22,19 @@ function renderAdminPanel(){
       <div class="hint">${esc(t(STR.masterCodeHint))}</div>
       ${hasRoleAtLeast('Manager')?`<button class="btn btn-primary btn-sm" style="margin-top:8px;" data-action="save-master-code">${esc(t(STR.saveCode))}</button>`:''}
     </div>
+    ${hasRoleAtLeast('Manager')?`
+    <div class="group-block" style="margin-bottom:14px;">
+      <h3>${LANG==='ar'?'إضافة موظف معتمد':'Add authorized employee'}</h3>
+      <div class="hint">${LANG==='ar'?'ينشئ هذا النموذج ملف الموظف فقط. تفعيل Firebase يتم من مسار الإدارة الآمن، ولا تُحفظ كلمة مرور داخل التطبيق.':'This creates the employee profile only. Firebase activation is completed through the secure administration path; no password is stored in the app.'}</div>
+      <div class="form-grid" style="margin-top:10px;">
+        <div class="field"><label>${LANG==='ar'?'الكود الوظيفي':'Employee code'}</label><input id="newEmployeeCode" autocomplete="off"></div>
+        <div class="field"><label>${LANG==='ar'?'اسم الموظف':'Employee name'}</label><input id="newEmployeeName" autocomplete="name"></div>
+        <div class="field"><label>${LANG==='ar'?'البريد الإلكتروني':'Email'}</label><input type="email" id="newEmployeeEmail" autocomplete="email"></div>
+        <div class="field"><label>${LANG==='ar'?'الهاتف':'Phone'}</label><input type="tel" id="newEmployeePhone" autocomplete="tel"></div>
+        <div class="field"><label>${LANG==='ar'?'الوظيفة المعتمدة':'Approved role'}</label><select id="newEmployeeRole">${ROLE_OPTIONS.filter(r=>r.v!=='Main Admin').map(r=>`<option value="${esc(r.v)}">${esc(t(r.l))}</option>`).join('')}</select></div>
+      </div>
+      <button class="btn btn-primary btn-sm" style="margin-top:10px;" data-action="create-employee-profile">${LANG==='ar'?'حفظ ملف الموظف':'Save employee profile'}</button>
+    </div>`:''}
     ${RESET_REQUESTS_CACHE.list.length ? `
     <div class="field" style="margin-bottom:12px;">
       <label>🔓 ${esc(t(STR.pendingResetRequests))}</label>
@@ -724,10 +738,10 @@ function renderWelcomeScreen(){
   <div class="auth-welcome-quote">${esc(getAuthWelcomeMessage())}</div>
   <div class="auth-sub">${esc(t(STR.welcomeSub))}</div>
   ${users.length? `<div class="hint" style="margin-bottom:8px;">${esc(t(STR.whoAreYou))}</div>${chips}`:''}
-  <div class="auth-divider">${LANG==='ar'?'أو':'or'}</div>
+  <div class="auth-divider">${LANG==='ar'?'دخول الموظفين المعتمدين':'Authorized employee access'}</div>
   <button class="btn btn-outline btn-block" style="margin-bottom:8px;" data-action="auth-goto" data-screen="findAccount">${esc(t(STR.existingUserNewDevice))}</button>
   <button class="btn btn-outline btn-block" style="margin-bottom:8px;" data-action="auth-goto" data-screen="firebaseUserLogin">${LANG==='ar'?'دخول المستخدم عبر Firebase':'User sign-in with Firebase'}</button>
-  <button class="btn btn-primary btn-block" data-action="auth-goto" data-screen="accessCode">${esc(t(STR.newUserBtn))}</button>
+  <div class="hint" style="margin-top:10px;">${LANG==='ar'?'يتم إنشاء حساب الموظف واعتماد وظيفته من الإدارة فقط. إذا لم تستلم بيانات الدخول، تواصل مع المسؤول.':'Employee accounts and job titles are created by management. Contact your administrator if you do not have sign-in details.'}</div>
   <div style="text-align:center;margin-top:16px;">
     <button class="link-btn" data-action="auth-goto-admin">${esc(t(STR.adminEntry))}</button>
   </div>`;

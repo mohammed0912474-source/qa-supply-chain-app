@@ -892,6 +892,7 @@ function saveRecordRemote(sectionId, record){
   const user = getCurrentUser();
   if (user) {
     record.userId = user.id;
+    if(user.firebaseUid || firebaseAuthUser?.uid) record.firebaseUid = user.firebaseUid || firebaseAuthUser.uid;
     record.createdByName = record.createdByName || user.name;
     record.createdByRole = record.createdByRole || roleOf(user);
     record.lastEditedById = user.id;
@@ -986,7 +987,13 @@ function requiresSupervisorApproval(record){ const d=recordDateISO(record); retu
 function isApproved(record){ return !requiresSupervisorApproval(record) || record.approvedBy; }
 function isAdmin(){ const u = getCurrentUser(); return !!(u && u.id==='__admin__'); }
 function adminLoginCount(){ return ACCESS_LOG_CACHE.list.filter(e=> e.type==='admin-login' || e.type==='admin-setup').length; }
-function pushAccessLog(entry){ qaCol('accessLog/items').doc(uid()).set(entry).catch(err=>console.warn('log error',err)); }
+function pushAccessLog(entry){
+  const user=getCurrentUser();
+  const enriched=Object.assign({},entry,{loggedAt:new Date().toISOString()});
+  if(user){ enriched.actorUserId=user.id; enriched.actorName=enriched.actorName||user.name; enriched.actorRole=enriched.actorRole||roleOf(user); }
+  if(firebaseAuthUser?.uid) enriched.firebaseUid=firebaseAuthUser.uid;
+  qaCol('accessLog/items').doc(uid()).set(enriched).catch(err=>console.warn('log error',err));
+}
 
 function initAuthState(){
   const cur = getCurrentUser();
