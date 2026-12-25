@@ -8,17 +8,17 @@
   }
 })();
 
-const APP_VERSION = 'v17.0.0';
+const APP_VERSION = 'v18.0.0';
 if('serviceWorker' in navigator){
   /* Reload only when an already-controlled page receives a NEW service worker.
      On a first visit there is no previous controller, so we must not reload —
      that extra reload was the "multiple page redirects" (+4.4 s) in the audit. */
   const hadController = !!navigator.serviceWorker.controller;
   window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('./sw.js?v=17').then(reg=>{
+    navigator.serviceWorker.register('./sw.js?build=v18', {updateViaCache:'none'}).then(reg=>{
       reg.update();
       if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
-      setInterval(()=>reg.update().catch(()=>{}), 60 * 1000);
+      setInterval(()=>reg.update().catch(()=>{}), 30 * 1000);
       document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible'){ reg.update().catch(()=>{}); if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'}); } });
     }).catch(err=> console.warn('SW registration failed', err));
   });
