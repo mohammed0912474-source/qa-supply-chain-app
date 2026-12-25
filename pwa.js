@@ -8,14 +8,14 @@
   }
 })();
 
-const APP_VERSION = 'v16.0.0';
+const APP_VERSION = 'v17.0.0';
 if('serviceWorker' in navigator){
   /* Reload only when an already-controlled page receives a NEW service worker.
      On a first visit there is no previous controller, so we must not reload —
      that extra reload was the "multiple page redirects" (+4.4 s) in the audit. */
   const hadController = !!navigator.serviceWorker.controller;
   window.addEventListener('load', ()=>{
-    navigator.serviceWorker.register('./sw.js?v=16').then(reg=>{
+    navigator.serviceWorker.register('./sw.js?v=17').then(reg=>{
       reg.update();
       if(reg.waiting) reg.waiting.postMessage({type:'SKIP_WAITING'});
       setInterval(()=>reg.update().catch(()=>{}), 60 * 1000);
